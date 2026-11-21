@@ -110,7 +110,7 @@ core.options  →  core.keymaps  →  core.terminal  →  core.autocmds  →  pl
 | 插件 | 用途 |
 |------|------|
 | which-key.nvim | 快捷键提示面板：modern 布局 + 图标 + 分组标签（见 6.11 节） |
-| mini.nvim | 模块集：pairs（括号配对）、surround（环绕编辑）、comment（注释）、align（对齐）、statusline（状态栏）、tabline（buffer 标签页），见 6.12 节 |
+| mini.nvim | 模块集：配对、环绕、注释、对齐、关闭 buffer、文件管理、git / diff、状态栏、标签页（共 10 个模块），见 6.12 节 |
 | mini.icons | 图标库 |
 | blink.cmp（`1.*`） | 自动补全引擎 |
 | blink-cmp-latex | LaTeX 命令补全源 |
@@ -149,8 +149,16 @@ core.options  →  core.keymaps  →  core.terminal  →  core.autocmds  →  pl
 | `:lua vim.pack.update()` | 更新所有插件（会逐个列出变更并询问确认） |
 | `:lua vim.pack.update({ "fzf-lua" })` | 只更新指定插件 |
 | `:lua vim.pack.get()` | 查看已安装插件及状态 |
-| `:lua vim.pack.del({ "插件名" })` | 删除插件（同时从清单中移除该行） |
-| `:lua vim.pack.clean()` | 清理清单中已不存在的插件目录 |
+| `:lua vim.pack.del({ "插件名" })` | 从磁盘删除插件 |
+| `:lua vim.pack.update(nil, { target = 'lockfile' })` | 把插件对齐到 `nvim-pack-lock.json` 记录的版本 |
+
+**删除插件**的正确顺序：先从 `vim.pack.add({...})` 里删掉那一行（否则下次启动会重新安装），
+`:restart` 后再 `vim.pack.del({ "插件名" })`。`vim.pack` 没有自动清理命令，
+想一次找出所有已不在清单里的插件：
+
+```lua
+:lua print(vim.inspect(vim.iter(vim.pack.get()):filter(function(x) return not x.active end):map(function(x) return x.spec.name end):totable()))
+```
 
 > 提示：`nvim-pack-lock.json` 记录了每个插件的精确 commit，把它纳入版本管理（git）
 > 即可在任意机器上复现完全一致的插件版本。
@@ -164,11 +172,11 @@ core.options  →  core.keymaps  →  core.terminal  →  core.autocmds  →  pl
 | `number` + `relativenumber` | 开 | 当前行显示绝对行号，其余行显示相对行号 |
 | `termguicolors` | 开 | 24-bit 真彩色 |
 | `cursorline` | 开 | 高亮光标所在行 |
-| `wrap` + `breakindent` + `linebreak` | 开 | 超长行折行显示；续行保持原缩进，英文在单词边界处折行 |
+| `wrap` + `breakindent` + `linebreak` | 开 | 超长行折行显示；续行保持原缩进，英文在单词边界处折行；`<leader>uw` 临时切换（org 文件默认关闭，见 6.10） |
 | `signcolumn` | `yes` | 标志列常驻，诊断 / git 标记出现时文字不左右跳动 |
 | 主题 | catppuccin | 来自系统运行时（Arch neovim 包附带） |
 | `winborder` | `single` | 所有浮窗使用单线边框 |
-| `clipboard` | `+unnamedplus` | 与系统剪贴板互通（需 wl-clipboard/xclip）；SSH 中只用 OSC 52 复制，粘贴读 Neovim 自己的寄存器（从本地粘贴用终端的 Ctrl+Shift+V），避免终端不支持 OSC 52 读取时 `p` 卡住 |
+| `clipboard` | `+unnamedplus` | 与系统剪贴板互通（需 wl-clipboard/xclip）。SSH 中改用 OSC 52：复制总会同步到本地剪贴板；粘贴只在 kitty 里读本地剪贴板（需 `kitty.conf` 的 `clipboard_control` 允许），其他终端读 Neovim 自己的寄存器，避免终端不支持 OSC 52 读取时 `p` 卡住（从本地粘贴用终端的 Ctrl+Shift+V） |
 | `scrolloff` / `sidescrolloff` | 10 | 光标距窗口上下/左右边缘至少保留 10 行/列 |
 | `tabstop` / `shiftwidth` / `softtabstop` | 2 | Tab 宽度与缩进宽度均为 2 |
 | `expandtab` | 开 | 用空格代替 Tab |
@@ -201,6 +209,8 @@ core.options  →  core.keymaps  →  core.terminal  →  core.autocmds  →  pl
 | `<C-h>` / `<C-j>` / `<C-k>` / `<C-l>` | n / t | 移动光标到 左 / 下 / 上 / 右 窗口（终端模式下同样可用，注意事项见 FAQ Q9） |
 | `<C-Up>` / `<C-Down>` | i / n / t | 窗口高度 ±3 |
 | `<C-Left>` / `<C-Right>` | i / n / t | 窗口宽度 ±3 |
+| `]p` / `[p` | n | 把寄存器内容作为**新行**粘贴到当前行下方 / 上方（即使复制的是行内片段）；支持 count（`3]p`）和寄存器（`"a]p`）。覆盖了内置的 `]p` / `[p` |
+| `<leader>uw` | n | 切换当前窗口的折行（wrap / nowrap） |
 | `<leader>cf` | n | 格式化当前文件（见 [代码格式化](#65-代码格式化)） |
 | `<leader>zM` | n | 折叠所有代码块 |
 | `<leader>zR` | n | 展开所有代码块 |
@@ -312,8 +322,7 @@ core.options  →  core.keymaps  →  core.terminal  →  core.autocmds  →  pl
 | 快捷键 | 作用 |
 |--------|------|
 | `<C-n>` / `<C-p>`（或 `↓` / `↑`） | 选择下 / 上一个候选 |
-| `<CR>` | 确认补全 |
-| `<C-y>` | 确认补全（同上） |
+| `<CR>` / `<C-y>` | 确认补全 |
 | `<C-e>` | 取消并关闭菜单 |
 | `<C-Space>` | 打开补全菜单 / 展开或收起文档浮窗 |
 | `<C-b>` / `<C-f>` | 在文档浮窗中向上 / 向下滚动 |
@@ -369,10 +378,9 @@ core.options  →  core.keymaps  →  core.terminal  →  core.autocmds  →  pl
 | `gO` | 文档符号大纲 |
 | `<C-s>`（插入模式） | 函数签名帮助 |
 
-**Pyright 补全设置**：已关闭 `autoImportCompletions`（输入还没 import 的名字时提示自动导入）。
-开启时 Pyright 每次改动后都要扫描环境里的所有包，在 200+ 个包的大环境里每个新单词的补全要等约 1 秒；
-关闭后降到 0.2–0.6 秒。剩下的延迟主要来自 `transformers` 这类超大库：Pyright 每次改动后都会清空类型缓存，
-重新解析它们的导出表。需要更快的话可以考虑改用 ty（Astral 的 Rust 类型检查器，实测 40–140ms）。
+**Pyright 补全设置**：已关闭 `autoImportCompletions`（补全还没 import 的名字时自动加 import）。
+它会让每次补全都扫描整个环境的包，大环境里补全从约 1 秒降到 0.2–0.6 秒；
+剩余延迟来自 `transformers` 这类超大库，还嫌慢可以换 ty（Astral 的 Rust 类型检查器）。
 
 **Python 项目环境**：如果 LSP 根目录下存在 `.venv/bin/python`，配置会把
 它同时传给 Pyright 的 `pythonPath`、`venvPath` 和 `venv`。这样 `torch`、
@@ -542,11 +550,8 @@ core.options  →  core.keymaps  →  core.terminal  →  core.autocmds  →  pl
 
 **Capture 窗口内**：`<C-c>` 保存并关闭，`<leader>or` refile 到指定位置，`<leader>ok` 放弃。
 
-> 冲突说明：org buffer 内 `<leader>oo` / `<leader>ot` 是插件的 buffer 局部映射，
-> 会覆盖 Obsidian 的同名全局映射（仅在 org 文件内生效，见 [Q8](#八常见问题faq)）。
-> 另外复选框切换键插件默认为 `<C-Space>`，与 fcitx5 输入法切换冲突，
-> 已在 `orgmode.lua` 中改为 `<leader>mb`（与 Markdown 复选框键一致，
-> 在 org buffer 内覆盖 Obsidian 的同名全局映射，语义相同）。
+> 冲突说明：org buffer 内 `<leader>oo` / `<leader>ot` / `<leader>mb` 是插件的局部映射，
+> 会覆盖 Obsidian 的同名全局映射，离开 org 文件即恢复（见 [Q8](#八常见问题faq)）。
 
 ### 5.11 mini 编辑增强与界面（plugins/mini.lua）
 
@@ -740,8 +745,9 @@ ruff 和 Pyright 分工：类型检查、跳转、补全、悬浮文档交给 Py
 - 随打字出现的 AI 补全候选（菜单中来源名 `minuet`），走 DeepSeek 的
   FIM 补全接口——`openai_fim_compatible` 的内置默认 provider
   （端点 `api.deepseek.com/beta/completions`，默认模型 `deepseek-flash`），
-  复用 `DEEPSEEK_API_KEY`，与 CodeCompanion 共用同一个 key；可用
-  `DEEPSEEK_FIM_MODEL` 为 FIM 接口单独指定模型
+  复用 `DEEPSEEK_API_KEY`，与 CodeCompanion 共用同一个 key。模型取值顺序：
+  `DEEPSEEK_FIM_MODEL` → `DEEPSEEK_MODEL` → `deepseek-flash`，
+  所以设了 `DEEPSEEK_MODEL` 也会影响这里，想单独指定就设 `DEEPSEEK_FIM_MODEL`
 - **只在代码文件自动触发**（c / cpp / python / lua / shell / 前端 / 配置文件，
   名单在 `minuet.lua` 顶部的 `auto_trigger_filetypes`）；org / markdown 等
   文本文件不自动请求，`<A-y>` 手动唤起不受此限制
@@ -769,12 +775,12 @@ TODO 标题 `tdo`、代码块 `src`），详见 [orgmode.md](orgmode.md) 5.5 节
 
 位置：`lua/plugins/obsidian.lua`
 
-与 Obsidian 应用**共用同一个笔记库** `~/Documents/notes`，目录约定完全对齐：
+与 Obsidian 应用**共用同一个笔记库** `~/Documents/notes`，目录约定与 Obsidian 的设置保持一致：
 
 | 项目 | 值 |
 |------|-----|
 | 新笔记 | `inbox/`，以笔记标题为文件名（非法字符替换为 `-`），无标题时用时间戳 |
-| 日记 | `dailynote/`，文件名格式 `YYYY-MM-DD` |
+| 日记 | `dailynote/`，文件名格式 `YYYY-MM-DD`（⚠️ Obsidian 端目前是按月的 `YYYY-MM`，两边不一致） |
 | 附件 / 图片 | `assets/images/` |
 | 链接风格 | 标准 Markdown 链接 `[text](path)` |
 | frontmatter | 不自动生成，保留笔记原样 |
@@ -894,59 +900,40 @@ Org mode 管任务与日程（`~/Documents/org`），两套文件互不干扰。
 |------|-----|
 | Org 文件目录 | `~/Documents/org`（启动时自动创建） |
 | Agenda 扫描范围 | 该目录下所有 `.org` 文件 |
-| Capture 默认文件 | `~/Documents/org/refile.org` |
+| Capture 默认文件 | `~/Documents/org/refile.org`（`t` 模板，收集箱） |
+| 三池任务文件 | `~/Documents/org/pools.org`（`p` 模板） |
 
 **首次启动**：插件自动克隆并用系统 C 编译器（cc / gcc）编译 Org 专用的
 Treesitter parser（终端显示 "Tree-sitter grammar installed!"，仅需一次）。
 Org 文件的高亮与折叠由插件自身的 ftplugin 管理，不占用
 `treesitter.lua` 的 parser 列表，两者互不影响。
 
-**快速上手**：
+**本配置在插件默认之上的改动**：
 
-1. `<leader>oc` 打开 Capture 菜单，按 `t` 选 Task 模板，写完按 `<C-c>` 保存
-   （内容存入 `refile.org`；想放弃按 `<leader>ok`）
-2. 在任意 `.org` 文件中写 `* TODO 任务标题`，光标在标题上按 `cit`
-   循环切换 TODO → DONE
-3. `<leader>ois` / `<leader>oid` 给任务加 SCHEDULED（计划何时做）/
-   DEADLINE（何时必须完成）日期
-4. `<leader>oa` 打开 Agenda 菜单：按 `a` 看本周议程、`t` 看全部待办、
-   `m` 按标签过滤、`s` 全文搜索
-5. 忘记按键时在 org buffer 内按 `g?`，调出插件内置的完整按键帮助
+- **TODO 状态**：`TODO` / `NEXT` / `HOLD` / `WAITING` | `DONE` / `CANCELLED`，
+  每个状态带快速选择键，所以 `cit` 会**弹出菜单**按 `t` / `n` / `h` / `w` / `d` / `c` 直达
+  （不再逐个循环；`ciT` 仍逐个后退）。`NEXT` / `HOLD` / `WAITING` / `CANCELLED`
+  配了 Catppuccin 颜色。各状态的用法见 [orgmode.md](orgmode.md) 2.2 节
+- **三池任务法**（`lua/plugins/org-pools.lua`）：按"理解到哪一步"把任务分进
+  攻坚 `:attack:` / 梳理 `:explore:` / 收尾 `:finish:` 三个池；
+  `<leader>oc` `p` 新建、`<leader>oa` `p` 三池视图、`<leader>om` 换池、
+  `<leader>oh` 停车笔记。池标签不向子标题继承。完整用法见 [orgmode.md](orgmode.md) 场景 12
+- **显示**：关闭自动折行（`wrap = false`，长行靠水平滚动查看，避免长标题和
+  中英文混排被拆成多行）；链接隐藏语法、只显示带下划线的描述，插入模式恢复原文
+- **复选框键**：插件默认的 `<C-Space>` 与 fcitx5 输入法切换冲突，改为 `<leader>mb`，
+  与 Markdown 的复选框键一致
+- **计时状态栏**：clock in 后状态栏右侧显示 `󰅐 已用时长 任务名`（见 6.12 节），
+  clock in / out 时立即刷新
+- **内置 LSP**（实验性）：插件自带的纯 Lua server，为 org buffer 提供链接、
+  标签、TODO 关键字等补全，经 blink.cmp 的 `lsp` 源生效；
+  不需要时删除 `orgmode.lua` 里的 `vim.lsp.enable("org")`
 
-**核心概念**：
+折叠（默认只显示顶层标题）、日期与重复任务、Refile、归档、计时、导出等
+都是插件的标准功能，用法见 [orgmode.md](orgmode.md)。
 
-- **TODO 状态**：`TODO → NEXT → HOLD → WAITING → DONE → CANCELLED`；
-  `cit` 弹出快速选择菜单（按 `t` / `n` / `h` / `w` / `d` / `c` 直达，
-  `ciT` 仍是逐个后退），切换为 DONE / CANCELLED 时自动记录完成时间
-  （`org_log_done = 'time'`）。`HOLD` 用于被打断、暂时挂起的任务，
-  `WAITING` 用于卡在别人身上的任务，二者与"还没开始的 TODO"区分开
-- **日期**：支持重复周期写法，如 `<2026-08-13 Thu +1w>` 表示每周重复；
-  Agenda 依此把任务排到未来各天
-- **折叠**：打开文件默认只显示顶层标题（`org_startup_folded = 'overview'`），
-  `<Tab>` 展开当前标题，`<S-Tab>` 循环全文折叠级别
-- **折行与链接显示**：org 文件关闭了自动折行（`wrap = false`，长行向右延伸、
-  靠水平滚动查看），避免长标题与中英文混排在窗口边缘拆成难看的多行；
-  链接平时隐藏语法、只显示带下划线的描述文字，插入模式恢复原文
-- **Refile**（`<leader>or`）：把当前标题移动到其他文件或标题下，
-  配合 Capture 实现"先速记、后归档"的 GTD 流程
-- **归档**（`<leader>o$`）：把已完成的子树移入同名 `_archive` 文件，
-  保持主文件清爽
-- **计时（Clocking）**：`<leader>oxi` 开始计时、`<leader>oxo` 结束、
-  `<leader>oxq` 取消这段计时、`<leader>oxj` 跳回正在计时的任务；
-  全局只有一个时钟，在别的任务上再按 `<leader>oxi` 会自动停掉上一个，
-  所以"中断当前任务去做别的"直接切过去按一次即可。
-  计时中状态栏右侧显示 `󰅐 已用时长 任务名`，Agenda 里按 `R` 看工时统计
-
-**内置 LSP**（实验性）：插件自带的纯 Lua server，为 org buffer 提供链接、
-标签、TODO 关键字等补全，经 blink.cmp 的 `lsp` 源自动生效；
-不需要时删除 `orgmode.lua` 末尾的 `vim.lsp.enable("org")` 即可。
-
-**导出**：org 文件内按 `<leader>oe` 打开导出菜单，HTML / PDF 等格式
-需系统安装 pandoc 或 emacs，不用导出功能可忽略。
-
-**官方文档**：Neovim 内执行 `:Org help`，或访问 <https://nvim-orgmode.github.io>。
-
-> 日常使用教程（工作流 + 12 个使用场景）见 [orgmode.md](orgmode.md)。
+> 日常使用教程（工作流 + 12 个使用场景）见 [orgmode.md](orgmode.md)；
+> 忘了按键在 org buffer 内按 `g?`；官方文档执行 `:Org help`
+> 或访问 <https://nvim-orgmode.github.io>。
 
 ### 6.11 which-key 快捷键提示
 
@@ -995,7 +982,7 @@ filetype 图标（Git 󰊢、Markdown 󰍔、Org ），需 Nerd Font。
 ### 6.12 mini 编辑增强与界面
 
 位置：`lua/plugins/mini.lua`。
-mini.nvim 是一个包含数十个独立模块的插件，这里按需 setup 启用其中的 6 个：
+mini.nvim 是一个包含数十个独立模块的插件，这里按需 setup 启用其中的 10 个：
 
 | 模块 | 功能 |
 |------|------|
@@ -1192,25 +1179,18 @@ command -v pyright-langserver
 如果虚拟环境使用了其他目录名，请在 `lua/plugins/lsp.lua` 的 Pyright 配置中
 调整 `python`、`venvPath` 和 `venv` 的设置。
 
-**Q15：`<leader>ov` 只打开 Obsidian，没有打开当前文件？**
-
-`<leader>ov` 现在会读取当前 buffer 的绝对路径，使用
-`obsidian://open?path=...` 打开 Markdown 文件，不要求文件位于配置的 notes
-vault 中。更新配置后重启 Neovim，在普通模式依次按空格、`o`、`v`。
-
-可以用以下命令确认当前文件路径、映射来源和错误信息：
+**Q15：`<leader>ov` 只打开了 Obsidian，没有打开当前文件？**
+当前文件不是 Markdown、还没保存过，或者找不到 `obsidian` 程序时，映射会给出提示，
+先看 `:messages`。再确认路径和映射来源：
 
 ```vim
 :echo expand('%:p')
 :verbose nmap <leader>ov
-:messages
 ```
 
-如果当前文件不是 Markdown、尚未保存，或 Obsidian 程序不存在，映射会显示提示。
-手动检查程序和 URI 处理能力：
+也可以在终端里直接测试 Obsidian 能否处理 URI（路径要 URI 编码）：
 
 ```bash
-command -v obsidian
 obsidian 'obsidian://open?path=%2Fhome%2Flc%2FProjects%2Fminimind%2FREADME.md'
 ```
 
@@ -1218,20 +1198,22 @@ obsidian 'obsidian://open?path=%2Fhome%2Flc%2FProjects%2Fminimind%2FREADME.md'
 
 ## 九、备份与回滚
 
-重构前的原始单文件配置完整备份于：
-
-```
-~/.config/nvim-backup-20260811-193741/
-```
-
-如需整体回滚：
+`~/.config/nvim` 本身是 git 仓库，回滚用 git 即可：
 
 ```bash
-rm -rf ~/.config/nvim
-cp -a ~/.config/nvim-backup-20260811-193741 ~/.config/nvim
+cd ~/.config/nvim
+git log --oneline              # 找到想回到的版本
+git diff <commit> -- lua/      # 先看看差别
+git checkout <commit> -- lua/plugins/xxx.lua   # 只回滚某个文件
+git revert <commit>            # 撤销某次提交（保留历史）
 ```
 
-确认新配置稳定使用后，可自行删除备份目录。
+插件版本由 `nvim-pack-lock.json` 锁定，回滚配置时连它一起回滚，
+重启后执行 `:lua vim.pack.update(nil, { target = 'lockfile' })`，确认后插件回到锁定的版本
+（不带 `target` 的 `vim.pack.update()` 是升级到最新，不是对齐锁定文件）。
+
+> 早期重构前的单文件配置还备份在 `~/.config/nvim-backup-20260811-193741/`，
+> 现在已经有 git 历史，确认用不到后可以删除。
 
 ---
 
