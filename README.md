@@ -430,7 +430,7 @@ core.options  →  core.keymaps  →  core.terminal  →  core.autocmds  →  pl
 | `<leader>of` | n | 按文件名快速打开笔记（fzf） |
 | `<leader>os` | n | 全文搜索笔记内容 |
 | `<leader>ob` | n | 查看当前笔记的反向链接 |
-| `<leader>ot` | n | 打开 / 创建今天的日记 |
+| `<leader>ot` | n | 打开 / 创建本月的日记（按月一个文件，如 `2026-11.md`） |
 | `<leader>on` | n | 输入标题创建新笔记（存入 `inbox/`） |
 | `<leader>op` | n | 粘贴剪贴板图片到笔记（存入 `assets/images/`） |
 | `<leader>ov` | n | 保存并在 Obsidian 中打开当前 Markdown 文件（支持笔记库外的路径） |
@@ -780,7 +780,7 @@ TODO 标题 `tdo`、代码块 `src`），详见 [orgmode.md](orgmode.md) 5.5 节
 | 项目 | 值 |
 |------|-----|
 | 新笔记 | `inbox/`，以笔记标题为文件名（非法字符替换为 `-`），无标题时用时间戳 |
-| 日记 | `dailynote/`，文件名格式 `YYYY-MM-DD`（⚠️ Obsidian 端目前是按月的 `YYYY-MM`，两边不一致） |
+| 日记 | `dailynote/`，按月一个文件，文件名格式 `YYYY-MM`（如 `2026-11.md`） |
 | 附件 / 图片 | `assets/images/` |
 | 链接风格 | 标准 Markdown 链接 `[text](path)` |
 | frontmatter | 不自动生成，保留笔记原样 |

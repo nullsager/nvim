@@ -50,7 +50,8 @@ require("obsidian").setup({
   -- 与 Obsidian 的 Daily notes 设置保持一致。
   daily_notes = {
     folder = "dailynote",
-    date_format = "%Y-%m-%d",
+    -- 按月记录：与 Obsidian 的 Daily notes 设置（YYYY-MM）一致，<leader>ot 打开本月的笔记
+    date_format = "YYYY-MM",
   },
 
   -- 与 Obsidian 的附件目录保持一致。
@@ -98,7 +99,7 @@ vim.keymap.set("n", "<leader>ob", "<cmd>Obsidian backlinks<cr>", {
   desc = "Show Obsidian backlinks",
 })
 vim.keymap.set("n", "<leader>ot", "<cmd>Obsidian today<cr>", {
-  desc = "Open today's Obsidian note",
+  desc = "Open this month's Obsidian note",
 })
 vim.keymap.set("n", "<leader>on", function()
   vim.ui.input({ prompt = "笔记标题：" }, function(title)
