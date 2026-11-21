@@ -48,6 +48,7 @@
         ├── treesitter.lua      语法高亮 / 折叠 / 缩进 / 语法对象
         ├── obsidian.lua        Obsidian 笔记 + 笔记元素快速插入
         ├── orgmode.lua         Org mode：任务 / 议程 / 速记
+        ├── org-pools.lua       三池任务法：攻坚 / 梳理 / 收尾（由 orgmode.lua 引用）
         ├── codecompanion.lua   AI 助手（DeepSeek）+ 英文查词 / 翻译浮窗
         ├── markdown.lua        Markdown 渲染：render-markdown + mini.icons
         ├── markdown-preview.lua Markdown 浏览器实时预览（<leader>mp）
@@ -422,8 +423,8 @@ core.options  →  core.keymaps  →  core.terminal  →  core.autocmds  →  pl
 | `<leader>os` | n | 全文搜索笔记内容 |
 | `<leader>ob` | n | 查看当前笔记的反向链接 |
 | `<leader>ot` | n | 打开 / 创建今天的日记 |
-| `<leader>on` | n | 输入标题创建新笔记（存入 `draft/`） |
-| `<leader>op` | n | 粘贴剪贴板图片到笔记（存入 `images/`） |
+| `<leader>on` | n | 输入标题创建新笔记（存入 `inbox/`） |
+| `<leader>op` | n | 粘贴剪贴板图片到笔记（存入 `assets/images/`） |
 | `<leader>ov` | n | 保存并在 Obsidian 中打开当前 Markdown 文件（支持笔记库外的路径） |
 | `<leader>mc` | n | 插入 Callout（9 种类型菜单选择，见下文） |
 | `<leader>mt` | n | 插入 Markdown 表格（输入 列x行，自动对齐） |
@@ -486,7 +487,8 @@ core.options  →  core.keymaps  →  core.terminal  →  core.autocmds  →  pl
 | 快捷键 | 模式 | 作用 |
 |--------|------|------|
 | `<leader>oa` | n | 打开 Agenda 菜单（`a` 周议程 / `t` 待办列表 / `m` 标签过滤 / `s` 搜索） |
-| `<leader>oc` | n | 打开 Capture 速记菜单（默认 `t` = Task 模板） |
+| `<leader>oc` | n | 打开 Capture 速记菜单（`t` = 普通任务，`p` + `a`/`b`/`c` = 三池任务） |
+| `<leader>oa` `p` | n | 三池视图：攻坚 / 梳理 / 收尾 分段列出未完成任务（见 orgmode.md 场景 12） |
 
 **.org 文件内**（buffer 局部映射，完整帮助随时按 `g?`）：
 
@@ -519,6 +521,8 @@ core.options  →  core.keymaps  →  core.terminal  →  core.autocmds  →  pl
 | `<leader>oxq` / `<leader>oxj` | 取消当前这段计时（不记账） / 跳回正在计时的任务 |
 | `<leader>oxe` | 设置预估工时（`Effort` 属性，会显示在状态栏计时段里） |
 | `<leader>oe` | 导出（HTML / PDF 等，需 pandoc 或 emacs） |
+| `<leader>om` | 三池：把当前任务移到另一个池（只替换池标签） |
+| `<leader>oh` | 三池：停车笔记，依次更新 下一步 / 停在哪 / 卡点 |
 | `<leader>o'` | 在独立窗口编辑光标所在的 `#+begin_src` 代码块（仅限代码块，不支持表格） |
 
 **Agenda 视图内**：
@@ -769,9 +773,9 @@ TODO 标题 `tdo`、代码块 `src`），详见 [orgmode.md](orgmode.md) 5.5 节
 
 | 项目 | 值 |
 |------|-----|
-| 新笔记 | `draft/`，以笔记标题为文件名（非法字符替换为 `-`），无标题时用时间戳 |
+| 新笔记 | `inbox/`，以笔记标题为文件名（非法字符替换为 `-`），无标题时用时间戳 |
 | 日记 | `dailynote/`，文件名格式 `YYYY-MM-DD` |
-| 附件 / 图片 | `images/` |
+| 附件 / 图片 | `assets/images/` |
 | 链接风格 | 标准 Markdown 链接 `[text](path)` |
 | frontmatter | 不自动生成，保留笔记原样 |
 | 搜索面板 | fzf-lua |
@@ -942,7 +946,7 @@ Org 文件的高亮与折叠由插件自身的 ftplugin 管理，不占用
 
 **官方文档**：Neovim 内执行 `:Org help`，或访问 <https://nvim-orgmode.github.io>。
 
-> 日常使用教程（工作流 + 11 个使用场景）见 [orgmode.md](orgmode.md)。
+> 日常使用教程（工作流 + 12 个使用场景）见 [orgmode.md](orgmode.md)。
 
 ### 6.11 which-key 快捷键提示
 

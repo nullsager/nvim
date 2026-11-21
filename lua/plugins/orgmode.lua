@@ -33,12 +33,31 @@ vim.api.nvim_create_autocmd("FileType", {
 -- 首次使用前确保 Org 目录存在，避免 Agenda / Capture 报错
 vim.fn.mkdir(org_path, "p")
 
+-- 三池任务法（攻坚 / 梳理 / 收尾），详见 plugins/org-pools.lua
+local pools = require("plugins.org-pools")
+
 require("orgmode").setup({
   -- Agenda 汇总此目录下所有 .org 文件中的任务
   org_agenda_files = org_path .. "/**/*",
 
   -- Capture（<leader>oc 快速记录）默认写入的文件
   org_default_notes_file = org_path .. "/refile.org",
+
+  -- 显式设置 capture 模板会覆盖插件默认值，所以把默认的 t 模板一并写上
+  --   t   普通任务，进收集箱 refile.org
+  --   p   三池任务，再按 a / b / c 选池，写入 pools.org（自带停车笔记三行）
+  org_capture_templates = {
+    t = { description = "Task", template = "* TODO %?\n  %u" },
+    p = pools.capture_template(org_path .. "/pools.org"),
+  },
+
+  -- 自定义 Agenda 视图：<leader>oa 后按 p，按池分三段列出所有未完成任务
+  org_agenda_custom_commands = {
+    p = pools.agenda_command(),
+  },
+
+  -- 池标签不向子标题继承，否则任务下的子步骤也会混进池视图
+  org_tags_exclude_from_inheritance = pools.tags,
 
   -- TODO 状态流：竖线 | 之前是"未完成"、之后是"完成"。
   -- 括号里是快速选择键：设了快速键后 cit 不再逐个循环，而是弹出菜单按字母直达，
@@ -92,6 +111,9 @@ org_events.listen(org_events.event.ClockedOut, refresh_clock_statusline)
 -- 如不需要可删除本行。
 vim.lsp.enable("org")
 
+-- 三池任务法的 buffer 局部快捷键（<leader>om 换池 / <leader>oh 停车笔记）
+pools.setup_keymaps()
+
 -- ---------------------------------------------------------
 -- 快捷键说明
 -- ---------------------------------------------------------
@@ -109,6 +131,12 @@ vim.lsp.enable("org")
 --   <leader>oxq  取消当前这段计时（不记账）
 --   <leader>oxj  跳回正在计时的任务
 --   计时进行中，状态栏右侧显示 󰅐 已用时长 / 任务名（见 plugins/mini.lua）
+--
+-- 三池任务法（详见 plugins/org-pools.lua）：
+--   <leader>oa p     三池视图：攻坚 / 梳理 / 收尾 分段列出
+--   <leader>oc p a/b/c  新建任务到对应池
+--   <leader>om       （org buffer）把当前任务移到另一个池
+--   <leader>oh       （org buffer）停车笔记：更新 下一步 / 停在哪 / 卡点
 --
 -- 注意：在 .org 文件内，以下 buffer 局部映射会覆盖同名全局映射
 -- （离开 org buffer 后恢复正常）：

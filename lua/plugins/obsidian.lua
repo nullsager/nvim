@@ -35,7 +35,7 @@ require("obsidian").setup({
   },
 
   -- 与 Obsidian 的“新笔记存放位置”保持一致。
-  notes_subdir = "draft",
+  notes_subdir = "inbox",
   new_notes_location = "notes_subdir",
 
   -- 优先使用笔记标题作为文件名，避免默认的“时间戳-随机字符”名称。
@@ -55,7 +55,7 @@ require("obsidian").setup({
 
   -- 与 Obsidian 的附件目录保持一致。
   attachments = {
-    folder = "images",
+    folder = "assets/images",
   },
 
   -- Obsidian 当前设置为使用标准 Markdown 链接。
