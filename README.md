@@ -1156,16 +1156,13 @@ Markdown 文件内生效，其他文件按了只弹提示。
 始终可用。
 
 **Q13：为什么在 `import torch` 上按 `<C-]>` 会显示 `E433: No tags file`？**
-`<C-]>` 是 Vim 的 **tags 跳转**，它会执行类似 `:tag torch` 的查找，
-需要先用 ctags 生成 `tags` 文件；它不会调用 LSP。代码导航请把光标放在
-符号上按 `gd`。如果确实要使用 tags，可在项目根目录执行：
+LSP 附加到 buffer 后，Neovim 会把 `tagfunc` 设为 `vim.lsp.tagfunc`，
+所以 `<C-]>` 会**先向 LSP 请求定义**（效果同 `gd`）；只有 LSP 没找到定义时，
+才退回去查 ctags 的 `tags` 文件，而项目里没有这个文件，就报 `E433`。
 
-```bash
-ctags -R --languages=Python -f tags .
-```
-
-大型第三方库（尤其是包含 C/C++ 扩展的 PyTorch）不适合完全依赖 tags，
-优先使用已配置的 Pyright LSP。
+所以看到 E433，说明 **Pyright 没解析到 `torch`**，按 Q14 排查即可，
+不需要生成 tags。用 `:set tagfunc?` 可以确认：显示 `v:lua.vim.lsp.tagfunc`
+说明 LSP 已附加。
 
 **Q14：按 `gd` 没有跳转，或者 Pyright 提示找不到 `torch`？**
 先在 Python 文件中执行 `:LspInfo`，确认有 `pyright` 客户端；再检查
