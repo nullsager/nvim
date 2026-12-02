@@ -4,14 +4,67 @@
 require("mini.pairs").setup({})
 require("mini.surround").setup({})
 
--- Python 三引号：mini.pairs 只认单字符配对，输入 ''' 会变成 ''''，回车后还残留一个引号。
--- 这里在 Python buffer 接管 ' 和 "：敲第三个引号时直接补成 '''|'''，其余情况交还 mini.pairs；
--- 同时把引号对注册给 mini.pairs 的 <CR>，在 '''|''' 中间回车会展开成三行。
--- 与 mini.pairs 默认一致：' 前面是字母时不配对（don't），反斜杠转义时都不配对
-local quote_neigh = { ["'"] = "^[^%a\\]", ['"'] = "^[^\\]" }
+-- 自动配对改成 VSCode 的判断方式（mini.pairs 默认只看左边是不是反斜杠，
+-- 所以在一段话中间敲 " 也会补成 ""）：
+--   1. 右边是空白、行尾或闭合符号时才补全，右边紧挨着文字就只插入一个字符；
+--   2. 引号左边是单词字符时不补全（don't、他说"），Python 的 f" r" b" 等字符串前缀除外；
+--   3. 左边是反斜杠（转义）时不补全。
+-- 右边正好是同一个引号 / 右括号时照旧直接跳过去，<BS> 成对删除、<CR> 展开不受影响。
+-- 中文标点视为分隔符：右边是 ，。）等时也补全，左边是它们时引号也补全。
+local cjk_punct = "，。、；：！？）】》」』”’…—"
+local close_before = "^[%s;:.,=}%])>]$" -- VSCode 默认的 autoCloseBefore
 
+local function neighbors()
+  local col = vim.api.nvim_win_get_cursor(0)[2]
+  local line = vim.api.nvim_get_current_line()
+  local before, after = line:sub(1, col), line:sub(col + 1)
+  -- 按字符而不是字节取左右各一个（中文一个字占 3 字节）
+  return before, vim.fn.matchstr(before, ".$"), vim.fn.matchstr(after, "^.")
+end
+
+local function is_word_char(c)
+  if #c > 1 then
+    return not cjk_punct:find(c, 1, true)
+  end
+  return c:match("^[%w_]") ~= nil
+end
+
+local function should_pair(is_quote)
+  local before, left, right = neighbors()
+  if left == "\\" then
+    return false
+  end
+  if not (right == "" or right:match(close_before) or cjk_punct:find(right, 1, true)) then
+    return false
+  end
+  if is_quote and is_word_char(left) then
+    local prefix = before:match("[%w_]+$")
+    return vim.bo.filetype == "python" and #prefix <= 2 and prefix:match("^[rRbBuUfFtT]+$") ~= nil
+  end
+  return true
+end
+
+-- neigh_pattern 传 ".." 表示放行，"^$" 永远匹配不上表示只插入单个字符
+local function pair_action(is_quote, fn, pair)
+  return function()
+    return MiniPairs[fn](pair, should_pair(is_quote) and ".." or "^$")
+  end
+end
+
+local quote_action = {}
+for _, open in ipairs({ "(", "[", "{" }) do
+  local pair = open .. ({ ["("] = ")", ["["] = "]", ["{"] = "}" })[open]
+  vim.keymap.set("i", open, pair_action(false, "open", pair), { expr = true, replace_keycodes = false })
+end
+for _, q in ipairs({ '"', "'", "`" }) do
+  quote_action[q] = pair_action(true, "closeopen", q .. q)
+  vim.keymap.set("i", q, quote_action[q], { expr = true, replace_keycodes = false })
+end
+
+-- Python 三引号：mini.pairs 只认单字符配对，输入 ''' 会变成 ''''，回车后还残留一个引号。
+-- 这里在 Python buffer 接管 ' 和 "：敲第三个引号时直接补成 '''|'''，其余情况交给上面的规则；
+-- 同时把引号对注册给 mini.pairs 的 <CR>，在 '''|''' 中间回车会展开成三行。
 local function triple_quote(q)
-  local neigh = quote_neigh[q]
   local qqq = q:rep(3)
   local left = vim.keycode("<C-g>U<Left>")
   return function()
@@ -20,14 +73,14 @@ local function triple_quote(q)
     local before, after = line:sub(1, col), line:sub(col + 1)
     local closing = #after:match("^" .. q .. "*")
     if before:sub(-2) ~= q:rep(2) or before:sub(-3) == qqq or closing > 3 then
-      return MiniPairs.closeopen(q .. q, neigh)
+      return quote_action[q]()
     end
     -- 光标前的三引号数为奇数，说明正处在三引号字符串里，这次是在敲结尾引号
     local text = table.concat(vim.api.nvim_buf_get_lines(0, 0, row - 1, false), "\n") .. before:sub(1, -3)
     if select(2, text:gsub(qqq, "")) % 2 == 1 then
-      return MiniPairs.closeopen(q .. q, neigh)
+      return quote_action[q]()
     end
-    -- 补齐开头的第三个引号 + 结尾引号（mini.pairs 可能已经自动补了一个），光标停在中间
+    -- 补齐开头的第三个引号 + 结尾引号（前面可能已经自动补了一个），光标停在中间
     return q .. q:rep(3 - closing) .. left:rep(3 - closing)
   end
 end
@@ -38,12 +91,7 @@ vim.api.nvim_create_autocmd("FileType", {
   desc = "Python 三引号自动配对",
   callback = function(ev)
     for _, q in ipairs({ "'", '"' }) do
-      MiniPairs.map_buf(ev.buf, "i", q, {
-        action = "closeopen",
-        pair = q .. q,
-        neigh_pattern = quote_neigh[q],
-        register = { cr = true },
-      })
+      MiniPairs.map_buf(ev.buf, "i", q, { action = "closeopen", pair = q .. q, register = { cr = true } })
       vim.keymap.set("i", q, triple_quote(q), { buffer = ev.buf, expr = true, replace_keycodes = false })
     end
   end,
