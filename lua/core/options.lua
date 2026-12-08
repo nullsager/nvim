@@ -18,7 +18,7 @@ vim.opt.breakindent = true
 vim.opt.linebreak = true
 -- 标志列常驻：诊断 / git 标记出现时文字不会左右跳动
 vim.opt.signcolumn = "yes"
-vim.cmd.colorscheme("habamax")
+vim.cmd.colorscheme("catppuccin")
 vim.o.winborder = "single"
 
 -- ---------------------------------------------------------
