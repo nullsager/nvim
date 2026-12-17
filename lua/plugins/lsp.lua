@@ -25,7 +25,7 @@ end, {
 })
 
 -- 悬浮窗显示当前行诊断信息
-vim.keymap.set("n", "gl", vim.diagnostic.open_float, { noremap = true, silent = true, desc = "Line diagnostics" })
+vim.keymap.set("n", "gl", vim.diagnostic.open_float, { silent = true, desc = "Line diagnostics" })
 
 -- LSP 附加到缓冲区后设置代码导航快捷键。
 -- 这些按键只在当前缓冲区有 LSP 时生效，避免覆盖普通文本缓冲区的行为。

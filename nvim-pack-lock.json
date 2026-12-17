@@ -22,14 +22,6 @@
       "rev": "39da6060d53659acf3ec118200bc48721b29b8fd",
       "src": "https://github.com/ibhagwan/fzf-lua"
     },
-    "markdown-preview.nvim": {
-      "rev": "a923f5fc5ba36a3b17e289dc35dc17f66d0548ee",
-      "src": "https://github.com/iamcco/markdown-preview.nvim"
-    },
-    "mini.icons": {
-      "rev": "24dbea2195c477e57d581215839a6ab915f34b14",
-      "src": "https://github.com/echasnovski/mini.icons"
-    },
     "mini.nvim": {
       "rev": "dc8a9918c3b1bc18a5fcd04d39b6d658074c0886",
       "src": "https://www.github.com/echasnovski/mini.nvim"
@@ -46,13 +38,13 @@
       "rev": "4916d6592ede8c07973490d9322f187e07dfefac",
       "src": "https://github.com/neovim-treesitter/nvim-treesitter"
     },
+    "nvim-treesitter-context": {
+      "rev": "67f432e59ebddc2a65535b81750cb68e73d11e01",
+      "src": "https://github.com/nvim-treesitter/nvim-treesitter-context"
+    },
     "nvim-treesitter-textobjects": {
       "rev": "851e865342e5a4cb1ae23d31caf6e991e1c99f1e",
       "src": "https://github.com/nvim-treesitter/nvim-treesitter-textobjects"
-    },
-    "nvim-web-devicons": {
-      "rev": "dfbfaa967a6f7ec50789bead7ef87e336c1fa63c",
-      "src": "https://github.com/nvim-tree/nvim-web-devicons"
     },
     "obsidian.nvim": {
       "rev": "c9f3ed21e1781671969d367baf9623487fa091e2",

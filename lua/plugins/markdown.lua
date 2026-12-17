@@ -1,6 +1,4 @@
--- Markdown 渲染：render-markdown + mini.icons
-
-require("mini.icons").setup()
+-- Markdown 渲染：render-markdown（图标来自 mini.icons，在 plugins/mini.lua 里启用）
 
 require("render-markdown").setup({
   enabled = true,

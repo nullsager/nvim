@@ -41,19 +41,6 @@ end
 
 vim.keymap.set("n", "<leader>cf", lsp_format, { silent = true, desc = "code format" })
 
--- ---------------------------------------------------------
--- 折叠
--- ---------------------------------------------------------
-vim.keymap.set("n", "<leader>zM", "zM", {
-  remap = true,
-  desc = "Close all folds",
-})
-
-vim.keymap.set("n", "<leader>zR", "zR", {
-  remap = true,
-  desc = "Open all folds",
-})
-
 -- 文件管理器 <leader>e 见 plugins/mini.lua（mini.files）
 
 -- ---------------------------------------------------------

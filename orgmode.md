@@ -472,7 +472,7 @@ org_capture_templates = {
 
 - 最近用过：`<leader>fr`（fzf 最近文件）
 - 全文搜内容：先 `:cd ~/Documents/org`，再 `<leader>fg` 搜关键词
-- 浏览目录：`:e ~/Documents/org/` 用 netrw 打开
+- 浏览目录：`:e ~/Documents/org/` 用 mini.files 打开
 
 ### 5.5 自定义 Snippet（代码片段）
 
@@ -518,8 +518,7 @@ Agenda 只收集**带日期的任务**（SCHEDULED / DEADLINE / 主动时间戳�
 它就是普通文本——光标在标题上 `dah`（删整棵子树）或直接 `dd`。
 
 **Q：折叠状态很奇怪 / 想全部展开？**
-`<S-Tab>` 循环全文折叠级别；也可用 `<leader>zR` 展开全部、
-`<leader>zM` 折叠全部。
+`<S-Tab>` 循环全文折叠级别；也可用 `zR` 展开全部、`zM` 折叠全部。
 
 **Q：一行太长，右边看不全？**
 org 文件默认关闭了自动折行（避免长标题、中英文混排在窗口边缘拆成

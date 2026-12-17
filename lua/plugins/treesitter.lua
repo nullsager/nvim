@@ -141,3 +141,23 @@ vim.keymap.set("n", "<leader>sp", function()
 end, {
   desc = "Swap with previous parameter",
 })
+
+-- ---------------------------------------------------------
+-- 上下文窗口（nvim-treesitter-context）
+-- ---------------------------------------------------------
+-- 滚动到长函数 / 类的中间时，在窗口顶部固定显示光标所在的函数、类、
+-- if / for 等的开头一行；Markdown 里显示当前所在的各级标题。
+require("treesitter-context").setup({
+  -- 最多占 3 行：嵌套很深时丢掉最外层，保留离光标最近的几层（trim_scope 默认 outer）
+  max_lines = 3,
+  -- 签名跨多行的函数（参数很多的 Python 函数）只显示第一行，不占满上下文窗口
+  multiline_threshold = 1,
+})
+
+-- 跳到上下文所在行（函数 / 类的开头），带数字前缀则往外跳多层，如 2[x
+vim.keymap.set("n", "[x", function()
+  require("treesitter-context").go_to_context(vim.v.count1)
+end, { silent = true, desc = "Go to context start" })
+
+-- 开关（which-key 落在 <leader>u「开关 Toggle」组）
+vim.keymap.set("n", "<leader>uc", "<cmd>TSContext toggle<cr>", { desc = "Toggle treesitter context" })

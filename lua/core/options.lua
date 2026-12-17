@@ -8,7 +8,6 @@ vim.g.mapleader = " "
 -- ---------------------------------------------------------
 vim.opt.number = true
 vim.opt.relativenumber = true
-vim.opt.termguicolors = true
 vim.opt.cursorline = true
 -- 超长行折行完整显示（默认 nowrap 会把超出屏幕的部分藏在右侧）
 -- 可用 <leader>uw 随时切换（见 keymaps.lua）
@@ -19,6 +18,23 @@ vim.opt.linebreak = true
 -- 标志列常驻：诊断 / git 标记出现时文字不会左右跳动
 vim.opt.signcolumn = "yes"
 vim.cmd.colorscheme("catppuccin")
+
+-- 透明背景：清掉正文区域的背景色，露出 kitty 的 background_opacity（0.8），
+-- 与 shell 的透明程度一致。浮窗、补全菜单、状态栏保留底色：它们叠在文字上方，
+-- 透明了反而看不清。:colorscheme 会重设高亮，所以换主题后再清一次。
+local function clear_normal_bg()
+  for _, group in ipairs({ "Normal", "NormalNC" }) do
+    local hl = vim.api.nvim_get_hl(0, { name = group, link = false })
+    hl.bg, hl.ctermbg = nil, nil
+    vim.api.nvim_set_hl(0, group, hl)
+  end
+end
+clear_normal_bg()
+vim.api.nvim_create_autocmd("ColorScheme", {
+  group = vim.api.nvim_create_augroup("UserTransparentBg", { clear = true }),
+  callback = clear_normal_bg,
+  desc = "Clear Normal background to show kitty transparency",
+})
 vim.o.winborder = "single"
 
 -- ---------------------------------------------------------
@@ -56,8 +72,6 @@ vim.opt.tabstop = 2 -- tabwidth
 vim.opt.shiftwidth = 2 -- indent width
 vim.opt.softtabstop = 2 -- soft tab stop not tabs on tab/backspace
 vim.opt.expandtab = true -- use spaces instead of tabs
-vim.opt.smartindent = true -- smart auto-indent
-vim.opt.autoindent = true -- copy indent from current line
 
 -- ---------------------------------------------------------
 -- 搜索
@@ -65,8 +79,6 @@ vim.opt.autoindent = true -- copy indent from current line
 -- 搜索时忽略大小写；但搜索词里含大写字母时恢复区分（smartcase）
 vim.opt.ignorecase = true
 vim.opt.smartcase = true
--- 输入 :s 替换命令时实时预览效果（改为 "split" 会额外弹出屏幕外匹配的预览窗口）
-vim.opt.inccommand = "nosplit"
 
 -- ---------------------------------------------------------
 -- 其他
@@ -84,20 +96,4 @@ vim.opt.virtualedit = "block"
 -- 打开文件时折叠全部展开（Treesitter 折叠见 plugins/treesitter.lua）；
 -- 只影响初始状态，orgmode 等自己设置折叠层级的插件不受影响
 vim.opt.foldlevelstart = 99
-
--- ---------------------------------------------------------
--- netrw 内置文件管理器
--- ---------------------------------------------------------
--- 设置宽度占屏幕宽度的20%
-vim.g.netrw_winsize = 20
--- 将显示样式设置为“树形目录” (类似主流文件树插件，按回车展开/收起)
-vim.g.netrw_liststyle = 3
--- 隐藏顶部烦人的帮助信息 (按 I 键可以随时呼出/隐藏)
-vim.g.netrw_banner = 0
--- 设为 4 意味着：在文件树中按回车打开文件时，在右侧的窗口中打开
-vim.g.netrw_browse_split = 4
--- 当分割窗口时，新的窗口在右边
-vim.g.netrw_altv = 1
-
-
 vim.opt.swapfile = false

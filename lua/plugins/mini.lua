@@ -1,6 +1,11 @@
 -- mini.nvim 模块：编辑增强与界面
 -- mini.nvim 是单个插件包含几十个独立模块，这里按需 setup 启用。
 
+-- 图标：最先启用，状态栏、标签页、fzf-lua、which-key、render-markdown 都从这里取图标。
+-- mock 让仍然 require("nvim-web-devicons") 的插件也拿到 mini.icons 的图标，不用再装 devicons。
+require("mini.icons").setup({})
+MiniIcons.mock_nvim_web_devicons()
+
 require("mini.pairs").setup({})
 require("mini.surround").setup({})
 
@@ -119,6 +124,12 @@ vim.keymap.set("n", "<leader>e", function()
   local file = vim.api.nvim_buf_get_name(0)
   MiniFiles.open(vim.uv.fs_stat(file) and file or nil)
 end, { desc = "File explorer" })
+
+-- 动画：滚动（<C-d>/<C-u> 等）、窗口大小变化、窗口打开/关闭时平滑过渡。
+-- 光标动画关掉：kitty.conf 的 cursor_trail 已经提供光标拖尾，两者叠加会重复。
+require("mini.animate").setup({
+  cursor = { enable = false },
+})
 
 -- Git：mini.git 提供 :Git 命令和状态栏分支信息；
 -- mini.diff 在行号处标出改动，gh / gH + 动作暂存 / 撤销改动（ghgh 作用于当前 hunk），

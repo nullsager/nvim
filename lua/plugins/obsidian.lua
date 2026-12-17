@@ -255,10 +255,9 @@ local function insert_table()
   end)
 end
 
-vim.keymap.set("n", "<leader>mc", insert_callout, { noremap = true, silent = true, desc = "Insert Obsidian callout" })
-vim.keymap.set("n", "<leader>mt", insert_table, { noremap = true, silent = true, desc = "Insert Markdown table" })
+vim.keymap.set("n", "<leader>mc", insert_callout, { silent = true, desc = "Insert Obsidian callout" })
+vim.keymap.set("n", "<leader>mt", insert_table, { silent = true, desc = "Insert Markdown table" })
 vim.keymap.set({ "n", "v" }, "<leader>mb", "<cmd>Obsidian toggle_checkbox<cr>", {
-  noremap = true,
   silent = true,
   desc = "Toggle Obsidian checkbox",
 })

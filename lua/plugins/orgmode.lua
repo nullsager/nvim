@@ -7,25 +7,16 @@ local org_path = vim.fn.expand("~/Documents/org")
 if vim.fn.isdirectory(org_path) ~= 1 then
   return
 end
--- conceal 依赖按文件类型局部设置，避免影响代码文件：
---   org        隐藏链接语法，只显示描述
---   markdown / codecompanion  render-markdown 的渲染依赖 conceal
-local conceal_group = vim.api.nvim_create_augroup("UserConceal", { clear = true })
-
+-- org buffer 的窗口选项：
+--   conceal  隐藏链接语法，只显示描述（只对 org 局部设置，不影响代码文件；
+--            markdown / codecompanion 的 conceal 由 render-markdown 自己管理）
+--   nowrap   避免长标题 / 中英文混排在窗口边缘被拆成难看的多行
 vim.api.nvim_create_autocmd("FileType", {
-  group = conceal_group,
-  pattern = { "markdown", "org", "codecompanion" },
+  group = vim.api.nvim_create_augroup("UserOrgWindow", { clear = true }),
+  pattern = "org",
   callback = function()
     vim.opt_local.conceallevel = 2
     vim.opt_local.concealcursor = "nc"
-  end,
-})
-
--- 关闭 org 的自动折行，避免长标题/中英文混排在窗口边缘被拆成难看的多行。
-vim.api.nvim_create_autocmd("FileType", {
-  group = conceal_group,
-  pattern = "org",
-  callback = function()
     vim.opt_local.wrap = false
   end,
 })

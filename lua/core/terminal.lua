@@ -36,4 +36,4 @@ local function toggle_terminal()
   end
 end
 
-vim.keymap.set({ "n", "t" }, "<C-\\>", toggle_terminal, { noremap = true, silent = true, desc = "Toggle bottom terminal" })
+vim.keymap.set({ "n", "t" }, "<C-\\>", toggle_terminal, { silent = true, desc = "Toggle bottom terminal" })

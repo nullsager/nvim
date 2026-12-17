@@ -3,18 +3,21 @@
 -- 需要环境变量 DEEPSEEK_API_KEY（写在 ~/.config/secrets.env 里，由 ~/.zshrc source，然后重开终端）。
 -- 默认模型是官方稳定别名 `deepseek-flash`，会自动指向当前 Flash 版本；
 -- 也可设置 DEEPSEEK_MODEL 固定到某个具体模型 ID。
+-- 英文查词 / 翻译浮窗在 plugins/translate.lua。
 --
--- 切换模型的几种方式：
---   1. chat 窗口里按 `ga`   —— 插件内置，只影响当前这个对话
---   2. <leader>am           —— 改默认模型，chat / inline / cmd 一起生效
---   3. <leader>aM           —— 用选定的模型新开一个 chat，不动默认值
---   4. :CodeCompanionChat adapter=deepseek model=deepseek-v4-pro
+-- 上下文怎么到 AI 手里（不用每次手动 #buffer / @tool）：
+--   1. 规则文件：项目根目录的 AGENTS.md / CLAUDE.md 和 ~/.claude/CLAUDE.md 自动加载（插件默认行为）
+--   2. 当前文件：新开 chat 时输入区预填 #{buffer}，之后它的改动以 diff 自动同步
+--   3. 只读工具：每个 chat 默认挂上 @{explore}，AI 可自己读文件、搜代码、看 git 改动和诊断，无需确认
+--   需要 AI 直接改文件 / 跑命令时，在消息里写 @{agent}（改动会先弹 diff 让你确认）。
+--
+-- 切换模型：chat 里按 `ga` 只影响当前对话；<leader>am 改默认模型（chat / inline / cmd 一起）。
 
 local adapters = require("codecompanion.adapters")
 
 local DEEPSEEK_MODEL = vim.env.DEEPSEEK_MODEL or "deepseek-flash"
 
--- 模型菜单，`ga` 和 <leader>am / <leader>aM 共用。
+-- 模型菜单，`ga` 和 <leader>am 共用。
 -- 插件内置清单里的 deepseek-v4-flash / deepseek-chat / deepseek-reasoner
 -- 现在都被 API 路由到 deepseek-flash，这里只列实际不同的模型。
 local MODELS = {
@@ -24,18 +27,21 @@ local MODELS = {
 MODELS[DEEPSEEK_MODEL] = MODELS[DEEPSEEK_MODEL] or DEEPSEEK_MODEL
 
 -- ---------------------------------------------------------
--- 回答风格与自定义提示词
+-- 系统提示词
 -- ---------------------------------------------------------
--- 插件默认 system prompt 要求先写伪代码计划、结尾再给"下一步建议"，回答容易很长。
--- 这里在默认 prompt 后面追加简洁要求，覆盖那两条。chat 里按 gs 可临时关掉 system prompt。
-local CONCISE = [[
+-- 沿用插件默认的 system prompt（必须在 setup 之前取，setup 后读到的是这里的覆盖版），
+-- 末尾追加回答风格。只约束风格不限字数：简单问题短答，复杂任务完整展开。
+local default_system_prompt = require("codecompanion.config").interactions.chat.opts.system_prompt
 
-回答要求（优先于上面的规则）：
-- 简洁直接：默认不超过 150 字或 5 个要点，先给结论，不寒暄，不复述问题。
-- 不写伪代码计划，结尾不给"下一步建议"，除非用户要求。
-- 只在必要时给代码，代码块里只放相关的几行。
-- 用户说"详细""展开"时再展开。]]
+local STYLE = [[
 
+回答风格（优先于上面的规则）：
+- 先给结论，不寒暄，不复述问题；篇幅与问题复杂度匹配，用户说"详细""展开"时再展开。
+- 涉及项目代码时，先用可用的工具读相关文件再回答，不要凭文件名或猜测下结论。]]
+
+-- ---------------------------------------------------------
+-- 自定义提示词（也会出现在 <leader>aa 的菜单里）
+-- ---------------------------------------------------------
 local EXPLAIN_PROMPT = [[你在帮用户读代码。用户会给出选中的代码和它所在的文件。
 - 结合所在文件和项目，说明这段代码做什么、为什么这样写、和周围代码怎么配合。
 - 用到了项目里别处定义的函数或配置、只看当前文件理解不了时，才用工具去查，最多查 3 次。
@@ -81,6 +87,48 @@ local function explain_message(context)
   )
 end
 
+-- 项目下一步：把 git 记录、未提交改动、文件列表直接附在消息里，AI 开口前就知道项目现状，
+-- 不用先花几轮工具调用去摸索；AGENTS.md 由规则自动加载。
+local NEXT_STEP_PROMPT = [[你在帮用户推进一个正在开发的项目。用户消息里附有 git 提交记录、未提交的改动和文件列表；项目根目录的 AGENTS.md（如果有）已作为规则提供给你。
+- 先用一两句话说明项目目前做到哪一步。以代码为准，不只看提交信息，需要时用工具读相关文件。
+- 发现上一步有遗漏或明显问题，先指出。
+- 再给出下一步：一个能在一次专注工作内完成的小目标，拆成 3–5 个具体任务，写明每个任务改哪个文件、怎么验证做对了。
+- AGENTS.md 里有路线图或进度记录时与之对照；没有的话，建议用户建一个。]]
+
+-- 运行命令取输出；超过 max 行只保留前 max 行，失败返回 nil
+local function run(cmd, max)
+  local res = vim.system(cmd, { text = true }):wait()
+  if res.code ~= 0 then
+    return nil
+  end
+  local lines = vim.split(vim.trim(res.stdout), "\n")
+  if max and #lines > max then
+    local total = #lines
+    lines = vim.list_slice(lines, 1, max)
+    table.insert(lines, ("…（共 %d 行，只列前 %d 行）"):format(total, max))
+  end
+  return table.concat(lines, "\n")
+end
+
+local function next_step_message()
+  local root = run({ "git", "rev-parse", "--show-toplevel" })
+  if not root then
+    return "当前目录不是 git 仓库，请先用工具了解项目结构，再建议下一步。"
+  end
+  local git = { "git", "-C", root }
+  local function section(title, cmd, max)
+    local out = run(vim.list_extend(vim.deepcopy(git), cmd), max)
+    return ("%s：\n```\n%s\n```"):format(title, (out and out ~= "") and out or "（无）")
+  end
+  return table.concat({
+    "下一步该做什么？项目根目录：" .. root,
+    section("最近 20 次提交", { "log", "--oneline", "-20" }),
+    section("未提交的改动", { "status", "--short" }, 50),
+    section("改动统计", { "diff", "HEAD", "--stat" }, 50),
+    section("项目文件", { "ls-files" }, 200),
+  }, "\n\n")
+end
+
 require("codecompanion").setup({
   adapters = {
     http = {
@@ -110,22 +158,24 @@ require("codecompanion").setup({
     chat = {
       adapter = "deepseek",
       tools = {
-        -- 只读工具免确认（默认每次调用都要手动批准），方便 AI 自己查项目里的其他文件
+        groups = {
+          -- 只读工具组：每个 chat 默认挂上（见下面 default_tools）
+          explore = {
+            description = "只读：读文件、按文件名 / 内容搜索、看 git 改动和 LSP 诊断",
+            tools = { "read_file", "file_search", "grep_search", "get_changed_files", "get_diagnostics" },
+            opts = { collapse_tools = true },
+          },
+        },
+        -- 只读工具免确认（插件默认每次读文件 / 搜索都要手动批准）
         read_file = { opts = { require_approval_before = false } },
         grep_search = { opts = { require_approval_before = false } },
+        opts = {
+          default_tools = { "explore" },
+        },
       },
       opts = {
-        -- 同插件默认的 system prompt，末尾追加 CONCISE
         system_prompt = function(ctx)
-          return ctx.default_system_prompt
-            .. ([[Additional context:
-All non-code text responses must be written in the %s language.
-The user's current working directory is %s.
-The current date is %s.
-The user's Neovim version is %s.
-The user is working on a %s machine. Please respond with system specific commands if applicable.
-]]):format(ctx.language, ctx.cwd, ctx.date, ctx.nvim_version, ctx.os)
-            .. CONCISE
+          return default_system_prompt(ctx) .. STYLE
         end,
       },
     },
@@ -133,7 +183,6 @@ The user is working on a %s machine. Please respond with system specific command
     cmd = { adapter = "deepseek" },
   },
 
-  -- 也会出现在 <leader>aa 的菜单里
   prompt_library = {
     ["简要解释"] = {
       interaction = "chat",
@@ -144,7 +193,6 @@ The user is working on a %s machine. Please respond with system specific command
         modes = { "v" },
         stop_context_insertion = true,
       },
-      tools = { "read_file", "grep_search", "file_search" },
       prompts = {
         { role = "system", content = EXPLAIN_PROMPT },
         { role = "user", content = explain_message, opts = { contains_code = true } },
@@ -171,6 +219,19 @@ The user is working on a %s machine. Please respond with system specific command
         },
       },
     },
+    ["项目下一步"] = {
+      interaction = "chat",
+      description = "根据 git 记录、改动和文件列表，判断项目进度并给出下一步",
+      opts = {
+        alias = "next",
+        auto_submit = true,
+        modes = { "n" },
+      },
+      prompts = {
+        { role = "system", content = NEXT_STEP_PROMPT },
+        { role = "user", content = next_step_message },
+      },
+    },
   },
 
   display = {
@@ -182,6 +243,47 @@ The user is working on a %s machine. Please respond with system specific command
   opts = {
     language = "Simplified Chinese",
   },
+})
+
+-- ---------------------------------------------------------
+-- 新开 chat 时预填 #{buffer}
+-- ---------------------------------------------------------
+-- 打开 chat 前所在的文件随第一条消息发给 AI，之后它的改动以 diff 形式自动同步。
+-- 问题与当前文件无关时，发送前删掉这几个字即可。
+-- 只对普通文件生效；超过 2000 行的大文件不预填，交给 AI 用工具按需读取。
+-- 从 <leader>aa 菜单 / 快捷键触发的预设提示词自带上下文，不预填。
+vim.api.nvim_create_autocmd("User", {
+  group = vim.api.nvim_create_augroup("UserCodeCompanionPrefill", { clear = true }),
+  pattern = "CodeCompanionChatCreated",
+  desc = "CodeCompanion: prefill #{buffer}",
+  callback = function(ev)
+    if ev.data.from_prompt_library then
+      return
+    end
+    vim.schedule(function()
+      local chat = require("codecompanion.interactions.chat").buf_get_chat(ev.data.bufnr)
+      local src = chat and chat.buffer_context and chat.buffer_context.bufnr
+      if not (src and vim.api.nvim_buf_is_valid(src)) then
+        return
+      end
+      if vim.bo[src].buftype ~= "" or vim.api.nvim_buf_get_name(src) == "" then
+        return
+      end
+      if vim.api.nvim_buf_line_count(src) > 2000 then
+        return
+      end
+      -- 输入区是 chat buffer 的最后一行（空行），光标就停在那里
+      local last = vim.api.nvim_buf_line_count(ev.data.bufnr)
+      if vim.api.nvim_buf_get_lines(ev.data.bufnr, last - 1, last, false)[1] ~= "" then
+        return
+      end
+      vim.api.nvim_buf_set_lines(ev.data.bufnr, last - 1, last, false, { "#{buffer} " })
+      local win = vim.fn.bufwinid(ev.data.bufnr)
+      if win ~= -1 then
+        vim.api.nvim_win_set_cursor(win, { last, #"#{buffer} " })
+      end
+    end)
+  end,
 })
 
 -- ---------------------------------------------------------
@@ -220,180 +322,6 @@ local function set_default_model(model)
 end
 
 -- ---------------------------------------------------------
--- 翻译
--- ---------------------------------------------------------
--- 不经过 chat / inline，直接用 deepseek adapter 发一次性请求，结果流式
--- 显示在光标旁的浮窗里。固定用 Flash 并关闭思考模式，查词约 1 秒出结果。
---
---   <leader>tw  查光标下的单词（可视模式：查选中的词组），按所在句子给出词义
---   <leader>ts  翻译光标所在的句子
---   <leader>tp  翻译光标所在的段落
---   <leader>tt  翻译选中的文本（可视模式）
---
--- 浮窗在光标移动、进入插入模式或切换 buffer 时自动关闭；
--- 普通模式下再按一次同一快捷键可进入浮窗滚动、复制，q 关闭。
-
-local PROMPTS = {
-  word = [[你是英汉词典。用户会给出一个英文单词或短语，以及它所在的原文。用简体中文按下面的格式回答，不要寒暄，不要复述原文：
-单词 /音标/ 词性（如果是变形，在括号里注明原形；短语可省略音标）
-本句：它在这段原文里的意思
-其他：最多三个其他常见义项，用分号隔开]],
-  text = [[你是专业译者。把用户给出的文本译成准确、通顺的简体中文；如果原文是中文，则译成英文。
-只输出译文，不要解释，不要复述原文。原文里句子中间的换行只是排版折行，按完整句子翻译；保留列表、代码、命令和专有名词。]],
-}
-
-local translate_adapter
-local float = {} -- 当前浮窗：win、请求 handle、触发它的快捷键 lhs
-
-local function close_float()
-  if float.handle then
-    float.handle.cancel()
-  end
-  if float.win and vim.api.nvim_win_is_valid(float.win) then
-    vim.api.nvim_win_close(float.win, true)
-  end
-  float = {}
-  pcall(vim.api.nvim_del_augroup_by_name, "CodeCompanionTranslate")
-end
-
-local function open_float(title)
-  local buf = vim.api.nvim_create_buf(false, true)
-  vim.bo[buf].bufhidden = "wipe"
-  vim.bo[buf].filetype = "markdown"
-
-  -- 光标在窗口上半部分就往下弹，否则往上弹
-  local below = vim.fn.winline() <= vim.api.nvim_win_get_height(0) / 2
-  float.win = vim.api.nvim_open_win(buf, false, {
-    relative = "cursor",
-    anchor = below and "NW" or "SW",
-    row = below and 1 or 0,
-    col = 0,
-    width = 10,
-    height = 1,
-    style = "minimal",
-    title = " " .. title .. " ",
-  })
-  vim.wo[float.win].wrap = true
-  vim.wo[float.win].linebreak = true
-  vim.keymap.set("n", "q", close_float, { buffer = buf, nowait = true })
-
-  local src, pos = vim.api.nvim_get_current_buf(), vim.api.nvim_win_get_cursor(0)
-  local group = vim.api.nvim_create_augroup("CodeCompanionTranslate", { clear = true })
-  vim.api.nvim_create_autocmd({ "CursorMoved", "InsertEnter" }, {
-    group = group,
-    buffer = src,
-    callback = function(ev)
-      -- 退出可视模式时光标可能被修正一格，位置没变就不算移动
-      if ev.event == "InsertEnter" or not vim.deep_equal(vim.api.nvim_win_get_cursor(0), pos) then
-        close_float()
-      end
-    end,
-  })
-  vim.api.nvim_create_autocmd("BufEnter", {
-    group = group,
-    callback = function(ev)
-      if ev.buf ~= buf and ev.buf ~= src then
-        close_float()
-      end
-    end,
-  })
-  return buf
-end
-
-local function render(buf, text)
-  local win = vim.fn.bufwinid(buf)
-  if win == -1 then
-    return
-  end
-  local lines = vim.split(text, "\n", { plain = true })
-  vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
-
-  local width = 10
-  for _, line in ipairs(lines) do
-    width = math.max(width, vim.fn.strdisplaywidth(line))
-  end
-  vim.api.nvim_win_set_width(win, math.min(width, 80, vim.o.columns - 4))
-  -- 按折行后的实际行数设高度，最多占屏幕 40%
-  local height = vim.api.nvim_win_text_height(win, {}).all
-  vim.api.nvim_win_set_height(win, math.min(height, math.floor(vim.o.lines * 0.4)))
-end
-
--- context 只在查词时传入：要查的词所在的原文
-local function translate(title, system, text, context)
-  close_float()
-  text = vim.trim(text)
-  if text == "" then
-    return vim.notify("没有可翻译的内容", vim.log.levels.WARN)
-  end
-  if context then
-    text = ("单词：%s\n原文：%s"):format(text, context)
-  end
-
-  if not translate_adapter then
-    local adapter = adapters.resolve("deepseek", { model = "deepseek-flash" })
-    translate_adapter = adapter:map_schema_to_params(require("codecompanion.schema").get_default(adapter, {
-      ["thinking.type"] = "disabled",
-      temperature = 0.3,
-    }))
-  end
-
-  local buf = open_float(title)
-  render(buf, "翻译中…")
-
-  local parts = {}
-  float.handle = require("codecompanion.http").new({ adapter = translate_adapter }):send({
-    messages = {
-      { role = "system", content = system },
-      { role = "user", content = text },
-    },
-  }, {
-    silent = true,
-    on_chunk = function(chunk)
-      local result = adapters.call_handler(translate_adapter, "parse_chat", chunk)
-      local content = result and result.output and result.output.content
-      if content and content ~= "" then
-        table.insert(parts, content)
-        render(buf, table.concat(parts))
-      end
-    end,
-    on_done = function()
-      if #parts == 0 then
-        render(buf, "（没有返回内容）")
-      end
-    end,
-    on_error = function(err)
-      local detail = type(err.stderr) == "table" and err.stderr.body or err.stderr
-      render(buf, ("翻译失败：%s\n%s"):format(err.message or "", tostring(detail or "")))
-    end,
-  })
-end
-
--- 用文本对象取文字（is 句子、ip 段落），不移动光标、不占用寄存器
-local function textobj(obj)
-  local view = vim.fn.winsaveview()
-  vim.cmd("normal! v" .. obj .. "\27")
-  local lines = vim.fn.getregion(vim.fn.getpos("'<"), vim.fn.getpos("'>"), { type = vim.fn.visualmode() })
-  vim.fn.winrestview(view)
-  return table.concat(lines, "\n")
-end
-
--- 取可视模式的选区并退出可视模式
-local function selection()
-  local lines = vim.fn.getregion(vim.fn.getpos("v"), vim.fn.getpos("."), { type = vim.fn.mode() })
-  vim.api.nvim_feedkeys(vim.keycode("<Esc>"), "nx", false)
-  return table.concat(lines, "\n")
-end
-
-local function lookup(word)
-  -- 语境优先取整句；句子太长（比如没有句号的长列表）就退回当前行
-  local context = textobj("is")
-  if vim.fn.strchars(context) > 800 then
-    context = vim.api.nvim_get_current_line()
-  end
-  translate("查词", PROMPTS.word, word, context)
-end
-
--- ---------------------------------------------------------
 -- 快捷键
 -- ---------------------------------------------------------
 -- 可视模式用 "x" 而不是 "v"：v 还包含 select 模式，补全片段占位符里
@@ -401,17 +329,6 @@ end
 
 local function map(mode, lhs, rhs, desc)
   vim.keymap.set(mode, lhs, rhs, { silent = true, desc = desc })
-end
-
--- 普通模式的翻译键：浮窗已由同一个键打开时，再按一次就进入浮窗（同 K 的习惯）
-local function map_translate(lhs, fn, desc)
-  map("n", lhs, function()
-    if float.lhs == lhs and float.win and vim.api.nvim_win_is_valid(float.win) then
-      return vim.api.nvim_set_current_win(float.win)
-    end
-    fn()
-    float.lhs = lhs
-  end, desc)
 end
 
 map({ "n", "x" }, "<leader>aa", "<cmd>CodeCompanionActions<cr>", "CodeCompanion Actions")
@@ -424,27 +341,7 @@ map("x", "<leader>a/", "<cmd>CodeCompanion /comment<cr>", "Add Comments to Selec
 map("x", "<leader>af", "<cmd>CodeCompanion /fix<cr>", "Fix Selected Code")
 map("x", "<leader>at", "<cmd>CodeCompanion /tests<cr>", "Generate Tests")
 map("n", "<leader>ag", "<cmd>CodeCompanion /commit<cr>", "Generate Git Commit Message")
+map("n", "<leader>ap", "<cmd>CodeCompanion /next<cr>", "Project Next Step")
 map("n", "<leader>am", function()
   pick_model(set_default_model)
 end, "Switch Default AI Model")
-map("n", "<leader>aM", function()
-  pick_model(function(model)
-    vim.cmd("CodeCompanionChat adapter=deepseek model=" .. model)
-  end)
-end, "New Chat With Model")
-
-map_translate("<leader>tw", function()
-  lookup(vim.fn.expand("<cword>"))
-end, "Look up word")
-map_translate("<leader>ts", function()
-  translate("翻译", PROMPTS.text, textobj("is"))
-end, "Translate sentence")
-map_translate("<leader>tp", function()
-  translate("翻译", PROMPTS.text, textobj("ip"))
-end, "Translate paragraph")
-map("x", "<leader>tw", function()
-  lookup(selection())
-end, "Look up selection")
-map("x", "<leader>tt", function()
-  translate("翻译", PROMPTS.text, selection())
-end, "Translate selection")

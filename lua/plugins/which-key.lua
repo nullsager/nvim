@@ -34,7 +34,6 @@ wk.setup({
     { "<leader>m", group = "Markdown 元素", icon = { cat = "filetype", name = "markdown" }, mode = { "n", "v" } },
     { "<leader>c", group = "代码 Code", icon = { icon = "", color = "orange" }, mode = "n" },
     { "<leader>s", group = "参数交换 Swap", icon = { icon = "󰅇", color = "yellow" }, mode = "n" },
-    { "<leader>z", group = "折叠 Folds", icon = { icon = "", color = "cyan" }, mode = "n" },
     { "<leader>u", group = "开关 Toggle", icon = { icon = "", color = "yellow" }, mode = "n" },
 
     -- <localleader>（\）子前缀，只在 tex 文件里有映射

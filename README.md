@@ -49,9 +49,9 @@
         ├── obsidian.lua        Obsidian 笔记 + 笔记元素快速插入
         ├── orgmode.lua         Org mode：任务 / 议程 / 速记
         ├── org-pools.lua       三池任务法：攻坚 / 梳理 / 收尾（由 orgmode.lua 引用）
-        ├── codecompanion.lua   AI 助手（DeepSeek）+ 英文查词 / 翻译浮窗
-        ├── markdown.lua        Markdown 渲染：render-markdown + mini.icons
-        ├── markdown-preview.lua Markdown 浏览器实时预览（<leader>mp）
+        ├── codecompanion.lua   AI 助手（DeepSeek）：自动上下文、预设提示词、模型切换
+        ├── translate.lua       英文查词 / 翻译浮窗（复用 CodeCompanion 的 deepseek adapter）
+        ├── markdown.lua        Markdown 渲染：render-markdown
         └── latex.lua           LaTeX 写作：VimTeX + tectonic 编译 + zathura 预览
 ```
 
@@ -93,7 +93,6 @@ core.options  →  core.keymaps  →  core.terminal  →  core.autocmds  →  pl
 |------|------|
 | fcitx5 + fcitx5-remote | 输入法状态自动切换（见 [fcitx5 输入法自动切换](#61-fcitx5-输入法自动切换)） |
 | wl-clipboard / xclip | 系统剪贴板互通（`unnamedplus`） |
-| Node.js（含 npm） | markdown-preview 浏览器预览的前端依赖（见 [6.9 节](#69-markdown-渲染与浏览器预览)） |
 | `DEEPSEEK_API_KEY` 环境变量 | CodeCompanion 对话、英文查词 / 翻译与 minuet AI 补全共用（见 [CodeCompanion AI 助手](#68-codecompanion-ai-助手)） |
 | tectonic | LaTeX 编译（VimTeX 的编译后端，基于 XeTeX；缺的宏包首次编译时自动下载，见 [6.13 节](#613-latex-写作vimtex)） |
 | zathura + zathura-pdf-mupdf | LaTeX 的 PDF 预览与 SyncTeX 双向跳转 |
@@ -105,28 +104,26 @@ core.options  →  core.keymaps  →  core.terminal  →  core.autocmds  →  pl
 
 ## 三、插件清单与管理
 
-### 插件清单（20 个）
+### 插件清单（18 个）
 
 | 插件 | 用途 |
 |------|------|
 | which-key.nvim | 快捷键提示面板：modern 布局 + 图标 + 分组标签（见 6.11 节） |
-| mini.nvim | 模块集：配对、环绕、注释、对齐、关闭 buffer、文件管理、git / diff、状态栏、标签页（共 10 个模块），见 6.12 节 |
-| mini.icons | 图标库 |
+| mini.nvim | 模块集：图标、配对、环绕、注释、对齐、关闭 buffer、文件管理、git / diff、状态栏、标签页、动画（共 12 个模块），见 6.12 节 |
 | blink.cmp（`1.*`） | 自动补全引擎 |
 | blink-cmp-latex | LaTeX 命令补全源 |
 | friendly-snippets | 代码片段集合 |
 | minuet-ai.nvim | AI 行内补全（DeepSeek FIM），作为 blink.cmp 补全源，见 6.6 节 |
 | nvim-lspconfig | LSP 官方配置集合 |
 | fzf-lua | 模糊搜索 |
-| nvim-web-devicons | 文件类型图标 |
 | obsidian.nvim | Obsidian 笔记库集成 |
 | orgmode | Org mode：任务管理、议程（Agenda）、速记（Capture） |
 | render-markdown.nvim | Markdown 实时渲染 |
-| markdown-preview.nvim | Markdown 浏览器实时预览（`<leader>mp`；退出 Neovim 后页面保留为静态快照） |
-| plenary.nvim | 通用 Lua 依赖库 |
+| plenary.nvim | 通用 Lua 依赖库（codecompanion 需要） |
 | treesitter-parser-registry | Treesitter parser 注册表 |
 | nvim-treesitter | 语法分析：高亮 / 折叠 / 缩进 |
 | nvim-treesitter-textobjects | 语法对象（函数、类、参数……） |
+| nvim-treesitter-context | 窗口顶部固定显示光标所在的函数 / 类 / 标题（见 6.4 节） |
 | codecompanion.nvim（`^19`） | AI 助手，接入 DeepSeek；另含英文查词 / 翻译浮窗 |
 | vimtex | LaTeX 写作：tectonic 编译、zathura 预览与 SyncTeX 双向跳转、引用补全，见 6.13 节 |
 
@@ -170,7 +167,6 @@ core.options  →  core.keymaps  →  core.terminal  →  core.autocmds  →  pl
 | 选项 | 值 | 说明 |
 |------|-----|------|
 | `number` + `relativenumber` | 开 | 当前行显示绝对行号，其余行显示相对行号 |
-| `termguicolors` | 开 | 24-bit 真彩色 |
 | `cursorline` | 开 | 高亮光标所在行 |
 | `wrap` + `breakindent` + `linebreak` | 开 | 超长行折行显示；续行保持原缩进，英文在单词边界处折行；`<leader>uw` 临时切换（org 文件默认关闭，见 6.10） |
 | `signcolumn` | `yes` | 标志列常驻，诊断 / git 标记出现时文字不左右跳动 |
@@ -180,11 +176,9 @@ core.options  →  core.keymaps  →  core.terminal  →  core.autocmds  →  pl
 | `scrolloff` / `sidescrolloff` | 10 | 光标距窗口上下/左右边缘至少保留 10 行/列 |
 | `tabstop` / `shiftwidth` / `softtabstop` | 2 | Tab 宽度与缩进宽度均为 2 |
 | `expandtab` | 开 | 用空格代替 Tab |
-| `smartindent` / `autoindent` | 开 | 智能自动缩进 |
 | `undofile` | 开 | 持久化撤销历史，关闭文件后仍可撤销 |
 | `splitbelow` / `splitright` | 开 | 新分屏默认在下方/右方 |
 | `ignorecase` + `smartcase` | 开 | 搜索忽略大小写；但搜索词含大写字母时恢复区分 |
-| `inccommand` | `nosplit` | 输入 `:s` 替换命令时实时预览效果 |
 | `updatetime` | 250 | CursorHold 等事件的触发间隔（默认 4000ms 偏慢） |
 | `timeoutlen` | 300 | 组合键等待时间（默认 1000ms）；插入模式的 `jk` 映射让每个 `j` 都要等这么久 |
 | `virtualedit` | `block` | 可视块编辑时光标可越过行尾（改表格、对齐文本好用） |
@@ -212,8 +206,6 @@ core.options  →  core.keymaps  →  core.terminal  →  core.autocmds  →  pl
 | `]p` / `[p` | n | 把寄存器内容作为**新行**粘贴到当前行下方 / 上方（即使复制的是行内片段）；支持 count（`3]p`）和寄存器（`"a]p`）。覆盖了内置的 `]p` / `[p` |
 | `<leader>uw` | n | 切换当前窗口的折行（wrap / nowrap） |
 | `<leader>cf` | n | 格式化当前文件（见 [代码格式化](#65-代码格式化)） |
-| `<leader>zM` | n | 折叠所有代码块 |
-| `<leader>zR` | n | 展开所有代码块 |
 
 ### 5.2 终端（core/terminal.lua）
 
@@ -272,7 +264,7 @@ core.options  →  core.keymaps  →  core.terminal  →  core.autocmds  →  pl
 2. `o` 输入 `scripts/train.py`，`<Esc>`
 3. `=` 确认，`scripts/` 目录和文件一起建好；光标移到 `train.py` 上按 `L` 打开
 
-> netrw 选项（`options.lua`）仍然保留：`nvim 目录名` 直接打开目录时用的还是 netrw。
+> `nvim 目录名`、`:e 目录/` 打开的也是 mini.files（它默认接管目录，netrw 不会出现）。
 
 ### 5.4 模糊搜索 fzf-lua
 
@@ -414,6 +406,7 @@ core.options  →  core.keymaps  →  core.terminal  →  core.autocmds  →  pl
 | `]f` / `[f` | 下一个 / 上一个函数开头 |
 | `]F` / `[F` | 下一个 / 上一个函数结尾 |
 | `]c` / `[c` | 下一个 / 上一个类开头 |
+| `[x` | 跳到顶部上下文所在行（当前函数 / 类 / 标题的开头）；`2[x` 往外跳两层 |
 
 **交换参数**（n 模式）：
 
@@ -421,6 +414,12 @@ core.options  →  core.keymaps  →  core.terminal  →  core.autocmds  →  pl
 |--------|------|
 | `<leader>sn` | 当前参数与下一个参数交换 |
 | `<leader>sp` | 当前参数与上一个参数交换 |
+
+**上下文窗口**（nvim-treesitter-context，见 6.4 节）：
+
+| 快捷键 | 作用 |
+|--------|------|
+| `<leader>uc` | 开关顶部上下文窗口（`:TSContext toggle`） |
 
 ### 5.8 Obsidian 笔记（plugins/obsidian.lua）
 
@@ -438,7 +437,7 @@ core.options  →  core.keymaps  →  core.terminal  →  core.autocmds  →  pl
 | `<leader>mt` | n | 插入 Markdown 表格（输入 列x行，自动对齐） |
 | `<leader>mb` | n / v | 切换复选框状态 |
 
-### 5.9 CodeCompanion AI 助手（plugins/codecompanion.lua）
+### 5.9 CodeCompanion AI 助手（plugins/codecompanion.lua、translate.lua）
 
 **全局快捷键**：
 
@@ -450,12 +449,13 @@ core.options  →  core.keymaps  →  core.terminal  →  core.autocmds  →  pl
 | `<leader>ai` | n | Inline 模式：让 AI 生成 / 修改光标附近代码 |
 | `<leader>ai` | x | 对选中代码执行 Inline 请求 |
 | `<leader>ad` | x | 把选中代码追加到当前聊天 |
-| `<leader>ae` | x | 解释选中代码（`/explain`） |
+| `<leader>ae` | x | 结合所在文件简要解释选中代码（`/brief`） |
+| `<leader>a/` | x | 给选中代码加中文注释，不改代码本身（`/comment`） |
 | `<leader>af` | x | 修复选中代码（`/fix`） |
 | `<leader>at` | x | 为选中代码生成测试（`/tests`） |
 | `<leader>am` | n | 切换默认模型（菜单选择，chat / inline / cmd 一起生效，见 [CodeCompanion AI 助手](#68-codecompanion-ai-助手)） |
-| `<leader>aM` | n | 用选定模型新建聊天（不改动默认模型） |
 | `<leader>ag` | n | 根据暂存区生成 Git commit message（`/commit`） |
+| `<leader>ap` | n | 项目下一步：附上 git 记录、改动和文件列表，判断进度并拆出下一步任务（`/next`） |
 
 > 可视模式的映射用 `x` 而不是 `v`：`v` 还包含 select 模式，补全片段占位符里敲空格（leader）会被当成映射前缀卡住。
 
@@ -603,13 +603,7 @@ core.options  →  core.keymaps  →  core.terminal  →  core.autocmds  →  pl
 Org 计时任务（计时中才出现）、filetype 与行列位置（详见 6.12 节）；打开两个以上 buffer 时顶部显示 buffer 标签，
 切换方式：`[b` / `]b`（Vim 内置的上 / 下一个 buffer）、鼠标点击标签、`<leader>fb`。
 
-### 5.12 Markdown 浏览器预览（plugins/markdown-preview.lua）
-
-| 快捷键 | 模式 | 作用 |
-|--------|------|------|
-| `<leader>mp` | n | 开关浏览器实时预览（仅 Markdown 文件内生效，其他文件只提示不动作，详见 [6.9 节](#69-markdown-渲染与浏览器预览)） |
-
-### 5.13 LaTeX 写作 VimTeX（plugins/latex.lua）
+### 5.12 LaTeX 写作 VimTeX（plugins/latex.lua）
 
 **tex 文件内**（`<localleader>` = `\`，buffer 局部映射；完整列表见 `:h vimtex-default-mappings`）：
 
@@ -695,7 +689,14 @@ diff 模式和 git 提交信息（`gitcommit` / `gitrebase`）中自动跳过；
    若某语言缩进异常，从列表中删掉即可回退到 Vim 自带的缩进规则
 
 折叠相关按键（Vim 内置）：`zc` 折叠 / `zo` 展开 / `za` 切换当前折叠，
-配合 `<leader>zM` / `<leader>zR` 全局折叠与展开。
+`zM` / `zR` 全局折叠与展开。
+
+**上下文窗口**（nvim-treesitter-context）：滚动到长函数 / 类中间时，窗口顶部
+固定显示光标所在的函数、类、`if` / `for` 等的开头一行；Markdown 里显示所在的各级标题。
+
+- 最多占 3 行（`max_lines`），嵌套更深时舍弃最外层，保留离光标最近的几层
+- 签名跨多行的函数只显示第一行（`multiline_threshold = 1`），参数很多的 Python 函数不会占满窗口
+- `[x` 跳到上下文所在行，`<leader>uc` 开关
 
 > 例外：LaTeX（filetype `tex`）不启用 Treesitter 高亮，交给 VimTeX 自己的语法高亮——
 > 它的数学环境文本对象（`i$` / `a$`）、`ds$` 等功能依赖这套高亮，
@@ -806,7 +807,7 @@ TODO 标题 `tdo`、代码块 `src`），详见 [orgmode.md](orgmode.md) 5.5 节
 
 ### 6.8 CodeCompanion AI 助手
 
-位置：`lua/plugins/codecompanion.lua`
+位置：`lua/plugins/codecompanion.lua`（查词 / 翻译在 `lua/plugins/translate.lua`）
 
 **准备工作**：设置环境变量（写入 `~/.config/secrets.env`，权限 600，在 `~/.zshrc` 里 source；重开终端生效）：
 
@@ -821,19 +822,43 @@ export DEEPSEEK_MODEL="deepseek-flash"
 其余参数沿用插件默认：思考模式开启（聊天中显示、默认折叠），`reasoning_effort = max`。
 复杂问题可能要等几秒；想更快可在 adapter 的 schema 里把 `reasoning_effort` 改成 `high`。
 
-**模型切换的四种方式**：
+**模型切换的三种方式**：
 
 | 方式 | 生效范围 |
 |------|----------|
 | 聊天窗口内按 `ga` | 只影响当前对话 |
 | `<leader>am` | 改默认模型，chat / inline / cmd 一起生效（当前会话内） |
-| `<leader>aM` | 用选定模型新开聊天，不动默认值 |
 | `:CodeCompanionChat adapter=deepseek model=deepseek-v4-pro` | 命令行方式，参数有补全 |
 
-模型菜单（`ga` 与 `<leader>am` / `<leader>aM` 共用，定义在 `codecompanion.lua` 顶部的 `MODELS`）：
+模型菜单（`ga` 与 `<leader>am` 共用，定义在 `codecompanion.lua` 顶部的 `MODELS`）：
 DeepSeek Flash（自动跟随当前版本）/ DeepSeek V4 Pro。插件内置清单里的
 `deepseek-v4-flash` / `deepseek-chat` / `deepseek-reasoner` 现在都被 API 路由到
 `deepseek-flash`，所以没有列出。
+
+**上下文自动送达**（不用每次手动 `#{buffer}` / `@{tool}`）：
+
+1. **规则文件**：项目根目录的 `AGENTS.md` / `CLAUDE.md` 以及 `~/.claude/CLAUDE.md`
+   自动加载进每个聊天（插件默认行为，聊天顶部 `> Context:` 里能看到）。
+   想让 AI 了解项目背景、路线图、进度，写进项目的 `AGENTS.md` 即可
+2. **当前文件**：新开聊天时输入区预填 `#{buffer}`，把打开聊天前所在的文件发给 AI，
+   之后该文件的改动以 diff 自动同步；问题与当前文件无关时删掉这几个字再发。
+   超过 2000 行的文件、非普通文件不预填；从预设提示词打开的聊天也不预填
+3. **只读工具 `@{explore}`**：每个聊天默认挂上，包括读文件、按文件名 / 内容搜索、
+   看 git 未提交改动、看 LSP 诊断，全部免确认，AI 可以自己去项目里找需要的信息
+4. **需要 AI 动手**：消息里写 `@{agent}`，额外获得新建 / 修改 / 删除文件和运行命令的能力；
+   修改会先弹 diff 让你确认，删除和运行命令每次都要批准
+
+**回答风格**：沿用插件默认的 system prompt，末尾追加两条：先给结论、不寒暄，
+篇幅与问题复杂度匹配（不设字数上限）；涉及项目代码时先用工具读文件再回答。
+改风格见 `codecompanion.lua` 的 `STYLE`。
+
+**自定义提示词**（`<leader>aa` 菜单里也有）：
+
+| 名称 | 快捷键 | 作用 |
+|------|--------|------|
+| 简要解释（`/brief`） | `<leader>ae`（x） | 选中代码 + 所在文件发给 AI，200 字内说清作用和要点 |
+| 添加注释（`/comment`） | `<leader>a/`（x） | 按语言惯例补中文文档注释和必要的行内注释，代码本身不动 |
+| 项目下一步（`/next`） | `<leader>ap`（n） | 本地先跑 `git log` / `git status` / `git diff --stat` / `git ls-files`，结果直接附在消息里；AI 对照代码和 `AGENTS.md` 判断进度，把下一步拆成 3–5 个可验证的小任务 |
 
 **界面**：聊天窗口为右侧垂直分栏，宽 45%、全高；显示 token 用量与思考内容（默认折叠）；
 AI 修改代码时提供 diff 视图供确认；回复语言为简体中文。
@@ -855,11 +880,12 @@ AI 修改代码时提供 diff 视图供确认；回复语言为简体中文。
 - **查词结合语境**：把单词所在的整句一起发给模型，给出它在这句话里的意思，
   而不只是罗列词典义项（句子太长时退回当前行）
 - 翻译时把排版折行当作同一句处理；保留列表、代码、命令和专有名词；原文是中文则译成英文
-- 提示词在 `codecompanion.lua` 的 `PROMPTS` 表里，想改输出格式直接改那里
+- 提示词在 `translate.lua` 的 `PROMPTS` 表里，想改输出格式直接改那里
+- 用到了 CodeCompanion 的内部接口（`codecompanion.http` 等），升级 CodeCompanion 后翻译失效时先查这里
 
-### 6.9 Markdown 渲染与浏览器预览
+### 6.9 Markdown 渲染
 
-**Buffer 内渲染**：`lua/plugins/markdown.lua`（render-markdown + mini.icons）
+位置：`lua/plugins/markdown.lua`（render-markdown，图标来自 mini.icons）
 
 - 作用文件类型：`markdown` 与 `codecompanion`
 - **普通 / 命令 / 终端模式渲染，插入模式显示原文**，编辑所见即所得不打架；
@@ -868,24 +894,10 @@ AI 修改代码时提供 diff 视图供确认；回复语言为简体中文。
 - 普通模式下光标所在行也保持渲染（关闭 anti-conceal），阅读不被源码打断；
   进入插入模式即显示原始 Markdown
 - 渲染项：标题图标（󰲡~󰲫，需 Nerd Font）、代码块（块宽 + 右边距）、
-  圆角管道表格、LaTeX 公式
+  圆角管道表格；LaTeX 公式不渲染，直接显示源码
 - sign column 图标全局关闭，保持界面干净
-- 渲染依赖的 `conceallevel = 2` 仅对 markdown / org / codecompanion 局部设置
-  （`UserConceal` 自动命令组，同时设 `concealcursor = "nc"`：普通 / 命令模式
-  隐藏语法、插入模式显示原文），不影响代码文件
-
-**浏览器实时预览**：`lua/plugins/markdown-preview.lua`，快捷键 `<leader>mp`
-（仅 Markdown 文件内生效）。与 render-markdown 互补：后者在 buffer 内做视觉
-渲染，本插件在浏览器生成实时页面（编辑自动刷新、同步滚动），适合检查最终
-排版、演示与分享：
-
-- 页面主题为 dark，用系统默认浏览器打开；打开后命令行会回显预览 URL 方便复制
-- 切换到其他 buffer 时自动关闭对应预览页
-- **退出 Neovim 后浏览器页面保留为静态快照**（配置在 `VimLeavePre` 清除了
-  插件注册的页面关闭回调；此后刷新失效属正常）
-- 前端依赖（插件 `app/` 目录的 Node 服务）由 `plugins/init.lua` 的
-  `PackChanged` 钩子在插件安装 / 更新后自动执行 `npm install`，需要系统有
-  Node.js；失败时可手动执行 `:call mkdp#util#install()`
+- `conceallevel` 由 render-markdown 自己管理（渲染时设为 3，不渲染时恢复），
+  不需要另外设置；org 文件的 conceal 在 `orgmode.lua` 里单独设置
 
 ### 6.10 Org mode 任务管理
 
@@ -958,7 +970,6 @@ Org 文件的高亮与折叠由插件自身的 ftplugin 管理，不占用
 | `<leader>m` | Markdown 元素 |
 | `<leader>c` | 代码 Code |
 | `<leader>s` | 参数交换 Swap |
-| `<leader>z` | 折叠 Folds |
 | `<leader>u` | 开关 Toggle |
 
 普通模式的 `s` 前缀（mini.surround）同样标注为"环绕 Surround"；
@@ -982,10 +993,11 @@ filetype 图标（Git 󰊢、Markdown 󰍔、Org ），需 Nerd Font。
 ### 6.12 mini 编辑增强与界面
 
 位置：`lua/plugins/mini.lua`。
-mini.nvim 是一个包含数十个独立模块的插件，这里按需 setup 启用其中的 10 个：
+mini.nvim 是一个包含数十个独立模块的插件，这里按需 setup 启用其中的 12 个：
 
 | 模块 | 功能 |
 |------|------|
+| mini.icons | 图标：状态栏、标签页、fzf-lua、which-key、render-markdown 共用；还模拟了 nvim-web-devicons，所以不用再装它 |
 | mini.pairs | 括号、引号自动配对闭合（按 VSCode 规则判断何时补全，见下文） |
 | mini.surround | 环绕符号的添加 / 删除 / 替换 / 跳转（按键见 5.11 节） |
 | mini.comment | 注释（`gcc` / `gc`，Markdown 代码块内自动识别块内语言注释符） |
@@ -995,6 +1007,7 @@ mini.nvim 是一个包含数十个独立模块的插件，这里按需 setup 启
 | mini.git / mini.diff | `:Git` 命令、状态栏分支信息；行号处的改动标记与 hunk 暂存 / 撤销（按键见 5.11 节） |
 | mini.statusline | 状态栏（自定义布局与配色，见下文） |
 | mini.tabline | buffer 标签页：两个以上 buffer 时显示，`[b` / `]b` 或鼠标点击切换 |
+| mini.animate | 滚动、窗口大小变化、窗口打开 / 关闭的过渡动画；光标动画关闭，交给 kitty 的 `cursor_trail` |
 
 **自动配对规则**（mini.pairs，改成与 VSCode 一致）：
 
@@ -1025,7 +1038,7 @@ mini.operators 文本运算符、mini.sessions 会话管理等），
 
 ### 6.13 LaTeX 写作（VimTeX）
 
-位置：`lua/plugins/latex.lua`（按键见 5.13 节）
+位置：`lua/plugins/latex.lua`（按键见 5.12 节）
 
 **流程**：Neovim 写 `.tex` → tectonic 编译出 PDF → zathura 显示，SyncTeX 双向跳转：
 
@@ -1076,7 +1089,7 @@ mini.operators 文本运算符、mini.sessions 会话管理等），
 | 启用更多 mini 模块 | `lua/plugins/mini.lua` 加一行 `require("mini.xxx").setup({})` |
 | 加 Treesitter 语言 | `lua/plugins/treesitter.lua` 开头的 `install({...})` 列表（需要 Treesitter 缩进时再加进 `ts_indent`） |
 | 换 AI 模型 / 参数 | `lua/plugins/codecompanion.lua` 顶部的 `MODELS` 与 `adapters` 段 |
-| 改查词 / 翻译的输出格式 | `lua/plugins/codecompanion.lua` 的 `PROMPTS` |
+| 改查词 / 翻译的输出格式 | `lua/plugins/translate.lua` 的 `PROMPTS` |
 | 换 LaTeX 编译器 / PDF 查看器 | `lua/plugins/latex.lua` 的 `vimtex_compiler_method` / `vimtex_view_method`（如装了 TeX Live 可改用 `latexmk` 持续编译） |
 | 换笔记库路径 | `lua/plugins/obsidian.lua` 顶部的 `notes_path` |
 | 换 Org 文件目录 | `lua/plugins/orgmode.lua` 顶部的 `org_path` |
@@ -1151,28 +1164,22 @@ org 文件内 `<leader>oo` 是"打开链接 / 日期"，`<leader>ot` 是"修改�
 含大写字母则精确匹配。想临时精确搜索小写词，可在词尾加 `\C`
 （如 `/foo\C`）；想全局改行为，见 `lua/core/options.lua` 搜索段。
 
-**Q11：按 `<leader>mp` 没有预览 / 提示 npm 相关错误？**
-浏览器预览需要 Node.js：插件安装 / 更新后会自动在其 `app/` 目录执行
-`npm install`，若当时系统没有 npm 会失败。安装 Node.js 后重启 Neovim
-重新触发，或手动执行 `:call mkdp#util#install()`。另外该键只在
-Markdown 文件内生效，其他文件按了只弹提示。
-
-**Q12：AI 补全（minuet）什么时候会发请求、怎么关？**
+**Q11：AI 补全（minuet）什么时候会发请求、怎么关？**
 只在代码文件自动请求（停顿 400ms 后、每秒最多一次），org / markdown
 等文本文件不会自动请求。DeepSeek FIM 计费很低，但介意的话随时按
 `<leader>um` 关闭（等同 `:Minuet blink toggle`）；`<A-y>` 手动唤起
 始终可用。
 
-**Q13：为什么在 `import torch` 上按 `<C-]>` 会显示 `E433: No tags file`？**
+**Q12：为什么在 `import torch` 上按 `<C-]>` 会显示 `E433: No tags file`？**
 LSP 附加到 buffer 后，Neovim 会把 `tagfunc` 设为 `vim.lsp.tagfunc`，
 所以 `<C-]>` 会**先向 LSP 请求定义**（效果同 `gd`）；只有 LSP 没找到定义时，
 才退回去查 ctags 的 `tags` 文件，而项目里没有这个文件，就报 `E433`。
 
-所以看到 E433，说明 **Pyright 没解析到 `torch`**，按 Q14 排查即可，
+所以看到 E433，说明 **Pyright 没解析到 `torch`**，按 Q13 排查即可，
 不需要生成 tags。用 `:set tagfunc?` 可以确认：显示 `v:lua.vim.lsp.tagfunc`
 说明 LSP 已附加。
 
-**Q14：按 `gd` 没有跳转，或者 Pyright 提示找不到 `torch`？**
+**Q13：按 `gd` 没有跳转，或者 Pyright 提示找不到 `torch`？**
 先在 Python 文件中执行 `:LspInfo`，确认有 `pyright` 客户端；再检查
 `pyright-langserver` 是否在 PATH 中：
 
@@ -1184,7 +1191,7 @@ command -v pyright-langserver
 如果虚拟环境使用了其他目录名，请在 `lua/plugins/lsp.lua` 的 Pyright 配置中
 调整 `python`、`venvPath` 和 `venv` 的设置。
 
-**Q15：`<leader>ov` 只打开了 Obsidian，没有打开当前文件？**
+**Q14：`<leader>ov` 只打开了 Obsidian，没有打开当前文件？**
 当前文件不是 Markdown、还没保存过，或者找不到 `obsidian` 程序时，映射会给出提示，
 先看 `:messages`。再确认路径和映射来源：
 
